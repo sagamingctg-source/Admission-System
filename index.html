@@ -375,6 +375,46 @@
         .card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 14px; padding: 24px; margin-bottom: 25px; }
         .card-title { font-size: 18px; font-weight: 700; margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
 
+        /* Payment Sub-Tabs */
+        .pay-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 16px;
+            border-bottom: 2px solid #e2e8f0;
+            padding-bottom: 10px;
+            flex-wrap: wrap;
+        }
+        .pay-tab-btn {
+            padding: 9px 18px;
+            border-radius: 10px;
+            border: 1px solid var(--border-color);
+            background: #f8fafc;
+            color: var(--text-muted);
+            font-weight: 700;
+            font-size: 14px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: 0.2s;
+        }
+        .pay-tab-btn.active-unpaid {
+            background: #fef3c7;
+            border-color: var(--gold);
+            color: #92400e;
+        }
+        .pay-tab-btn.active-paid {
+            background: #d1fae5;
+            border-color: var(--success);
+            color: #065f46;
+        }
+        .tab-count-badge {
+            background: rgba(0,0,0,0.1);
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+        }
+
         .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
         .form-group { display: flex; flex-direction: column; }
         .form-group.full { grid-column: span 2; }
@@ -788,7 +828,7 @@
                 </div>
             </section>
 
-            <!-- Student List & Payment Status -->
+            <!-- Student List & Separate Paid / Unpaid Sections -->
             <section id="student-list" class="section">
                 <div class="card">
                     <div class="card-title">
@@ -809,6 +849,15 @@
                             <button class="btn btn-primary" onclick="autoAssignClassRolls()"><i class="fa-solid fa-wand-sparkles"></i> রোল জেনারেট</button>
                             <button class="btn btn-success" onclick="exportCSV()"><i class="fa-solid fa-file-excel"></i> Excel</button>
                         </div>
+                    </div>
+
+                    <div class="pay-tabs">
+                        <button type="button" id="tab-btn-unpaid" class="pay-tab-btn active-unpaid" onclick="switchPaymentTab('unpaid')">
+                            <i class="fa-solid fa-clock"></i> বাকি (Unpaid) তালিকা <span class="tab-count-badge" id="badge-unpaid-count">0</span>
+                        </button>
+                        <button type="button" id="tab-btn-paid" class="pay-tab-btn" onclick="switchPaymentTab('paid')">
+                            <i class="fa-solid fa-circle-check"></i> পরিশোধিত (Paid) তালিকা <span class="tab-count-badge" id="badge-paid-count">0</span>
+                        </button>
                     </div>
 
                     <div class="table-responsive">
@@ -881,7 +930,7 @@
             <section id="results" class="section">
                 <div class="card">
                     <div class="card-title">
-                        <span>নম্বর এন্ট্রি ও ফলাফল (৬ষ্ঠ শ্রেণির অটো শাখা বণ্টন)</span>
+                        <span>নম্বর এন্ট্রি ও ফলাফল (পাস নম্বর: <span id="result-pass-mark-label" style="color:var(--primary);">40</span> | ৬ষ্ঠ শ্রেণির অটো শাখা বণ্টন)</span>
                         <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
                             <select id="result-class-filter" onchange="renderResultTable()" style="padding: 7px 12px; font-weight: 600;">
                                 <option value="৬ষ্ঠ শ্রেণি">৬ষ্ঠ শ্রেণি</option>
@@ -908,10 +957,7 @@
                                     <th>ফরম নং</th>
                                     <th>রোল</th>
                                     <th>শিক্ষার্থীর নাম</th>
-                                    <th id="th-sub1">বাংলা</th>
-                                    <th id="th-sub2">ইংরেজি</th>
-                                    <th id="th-sub3">গণিত</th>
-                                    <th>মোট</th>
+                                    <th>প্রাপ্ত নম্বর (মোট)</th>
                                     <th>ফলাফল</th>
                                     <th id="th-section-header">শাখা ও রোল</th>
                                 </tr>
@@ -925,7 +971,7 @@
             <!-- Settings & Fee -->
             <section id="admin-panel" class="section">
                 <div class="card">
-                    <div class="card-title"><span><i class="fa-solid fa-gear"></i> বিদ্যালয় ও ফরম ফি সেটিংস</span></div>
+                    <div class="card-title"><span><i class="fa-solid fa-gear"></i> বিদ্যালয়, ফরম ফি ও পাস নম্বর সেটিংস</span></div>
                     <form onsubmit="saveSettings(event)">
                         <div class="form-grid">
                             <div class="form-group"><label>বিদ্যালয়ের নাম</label><input type="text" id="cfg-school-name" required></div>
@@ -933,6 +979,7 @@
                             <div class="form-group"><label>ঠিকানা</label><input type="text" id="cfg-school-address" required></div>
                             <div class="form-group"><label>শিক্ষাবর্ষ</label><input type="text" id="cfg-session"></div>
                             <div class="form-group"><label>ভর্তি পরীক্ষার ফরম ফি *</label><input type="text" id="cfg-admission-fee" required placeholder="যেমন: ১২০ টাকা"></div>
+                            <div class="form-group"><label>পাস নম্বর (Pass Mark) *</label><input type="number" step="0.5" min="0" id="cfg-pass-mark" required placeholder="যেমন: 40"></div>
                             <div class="form-group"><label>পরীক্ষার তারিখ</label><input type="text" id="cfg-exam-date"></div>
                             <div class="form-group"><label>পরীক্ষার সময়</label><input type="text" id="cfg-exam-time"></div>
                         </div>
@@ -979,12 +1026,23 @@
             schoolAddress: 'ফতেয়াবাদ, হাটহাজারী, চট্টগ্রাম।',
             session: '২০২৭',
             admissionFee: '১২০ টাকা',
+            passMark: 40,
             examDate: '১৭ ডিসেম্বর ২০২৬',
             examTime: 'সকাল ১০:০০ ঘটিকা',
             customLogo: ''
         };
 
+        if (settings.passMark === undefined || settings.passMark === null || settings.passMark === '') {
+            settings.passMark = 40;
+        }
+
         let isAdmin = sessionStorage.getItem('is_school_admin') === 'true';
+        let currentPaymentTab = 'unpaid';
+
+        function getPassMark() {
+            const parsed = parseFloat(settings.passMark);
+            return isNaN(parsed) ? 40 : parsed;
+        }
 
         window.onload = () => {
             applySettingsToUI();
@@ -1079,7 +1137,19 @@
             if (tabId === 'results') renderResultTable();
         }
 
+        function switchPaymentTab(tab) {
+            currentPaymentTab = tab;
+            const btnUnpaid = document.getElementById('tab-btn-unpaid');
+            const btnPaid = document.getElementById('tab-btn-paid');
+
+            btnUnpaid.className = 'pay-tab-btn' + (tab === 'unpaid' ? ' active-unpaid' : '');
+            btnPaid.className = 'pay-tab-btn' + (tab === 'paid' ? ' active-paid' : '');
+
+            renderStudentTable();
+        }
+
         function applySettingsToUI() {
+            const passMarkVal = getPassMark();
             document.getElementById('nav-school-title').innerText = settings.schoolName;
             document.getElementById('hero-school-name').innerText = settings.schoolName;
             document.getElementById('hero-estd').innerText = settings.estd;
@@ -1090,6 +1160,7 @@
             document.getElementById('admin-header-addr').innerText = settings.schoolAddress;
             document.getElementById('stat-fee').innerText = settings.admissionFee;
             document.getElementById('form-fee-display').innerText = settings.admissionFee;
+            document.getElementById('result-pass-mark-label').innerText = passMarkVal;
             document.querySelectorAll('.dyn-session').forEach(el => el.innerText = settings.session);
 
             document.getElementById('cfg-school-name').value = settings.schoolName;
@@ -1097,21 +1168,30 @@
             document.getElementById('cfg-school-address').value = settings.schoolAddress;
             document.getElementById('cfg-session').value = settings.session;
             document.getElementById('cfg-admission-fee').value = settings.admissionFee;
+            document.getElementById('cfg-pass-mark').value = passMarkVal;
             document.getElementById('cfg-exam-date').value = settings.examDate;
             document.getElementById('cfg-exam-time').value = settings.examTime;
         }
 
         function saveSettings(e) {
             e.preventDefault();
+            const passInputVal = parseFloat(document.getElementById('cfg-pass-mark').value);
+            if (isNaN(passInputVal) || passInputVal < 0) {
+                return alert('সঠিক পাস নম্বর দিন!');
+            }
+
             settings.schoolName = document.getElementById('cfg-school-name').value.trim();
             settings.estd = document.getElementById('cfg-estd').value.trim();
             settings.schoolAddress = document.getElementById('cfg-school-address').value.trim();
             settings.session = document.getElementById('cfg-session').value.trim();
             settings.admissionFee = document.getElementById('cfg-admission-fee').value.trim();
+            settings.passMark = passInputVal;
             settings.examDate = document.getElementById('cfg-exam-date').value.trim();
             settings.examTime = document.getElementById('cfg-exam-time').value.trim();
             localStorage.setItem('admission_settings', JSON.stringify(settings));
-            applySettingsToUI(); alert('সেটিংস সফলভাবে সংরক্ষিত ও আপডেট হয়েছে!');
+            applySettingsToUI();
+            renderResultTable();
+            alert('সেটিংস সফলভাবে সংরক্ষিত ও আপডেট হয়েছে!');
         }
 
         function syncDataFromSheet() {
@@ -1125,18 +1205,22 @@
                     students = data.students.map(remoteSt => {
                         const localSt = localMap[remoteSt.formNo];
                         if (localSt) {
+                            const legacyTotal = (localSt.totalMarks !== undefined && localSt.totalMarks !== '') 
+                                ? localSt.totalMarks 
+                                : ((localSt.sub1 !== '' || localSt.sub2 !== '' || localSt.sub3 !== '') 
+                                    ? ((parseFloat(localSt.sub1)||0) + (parseFloat(localSt.sub2)||0) + (parseFloat(localSt.sub3)||0)).toString() 
+                                    : '');
+
                             return {
                                 ...remoteSt,
                                 isPaid: remoteSt.isPaid || localSt.isPaid,
                                 examRoll: remoteSt.examRoll || localSt.examRoll,
-                                sub1: localSt.sub1 || '',
-                                sub2: localSt.sub2 || '',
-                                sub3: localSt.sub3 || '',
+                                totalMarks: legacyTotal,
                                 allocatedSection: localSt.allocatedSection || '',
                                 sectionRoll: localSt.sectionRoll || ''
                             };
                         }
-                        return remoteSt;
+                        return { ...remoteSt, totalMarks: remoteSt.totalMarks || '' };
                     });
 
                     localStorage.setItem('admission_students', JSON.stringify(students));
@@ -1181,7 +1265,7 @@
                 birthReg: document.getElementById('pub-birthReg').value.trim(),
                 prevResult: document.getElementById('pub-prevResult').value.trim(),
                 annualIncome: document.getElementById('pub-annualIncome').value.trim(),
-                sub1: '', sub2: '', sub3: '', allocatedSection: '', sectionRoll: ''
+                totalMarks: '', allocatedSection: '', sectionRoll: ''
             };
 
             students.push(student);
@@ -1243,13 +1327,9 @@
 
         function confirmPaymentAndAssignRoll(id) {
             const s = students.find(st => st.id === id);
-            if (!s) return;
+            if (!s || s.isPaid) return;
 
-            if (s.isPaid) {
-                return;
-            }
-
-            if (!confirm(`আপনি কি নিশ্চিত যে "${s.nameBn}" (ফরম নং: ${s.formNo})-এর ফরম ফি পরিশোধিত হয়েছে?\n\nবিঃদ্রঃ পেইড নিশ্চিত করলে এটি স্থায়ীভাবে লক হয়ে যাবে (আর আনপেইড করা যাবে না) এবং সাথে সাথেই ভর্তি পরীক্ষার রোল নম্বর জেনারেট হয়ে যাবে।`)) {
+            if (!confirm(`আপনি কি নিশ্চিত যে "${s.nameBn}" (ফরম নং: ${s.formNo})-এর ফরম ফি পরিশোধিত হয়েছে?\n\nবিঃদ্রঃ পেইড নিশ্চিত করলে এটি স্বয়ংক্রিয়ভাবে পরিশোধিত (Paid) তালিকায় চলে যাবে এবং ভর্তি পরীক্ষার রোল নম্বর জেনারেট হয়ে যাবে।`)) {
                 return;
             }
 
@@ -1273,7 +1353,7 @@
                 })
             }).catch(err => console.error("Sheet update error:", err));
 
-            alert(`ফি পেইড নিশ্চিত হয়েছে এবং লক করা হয়েছে!\nবরাদ্দকৃত ভর্তি পরীক্ষার রোল নম্বর: ${s.examRoll}`);
+            alert(`ফি পেইড নিশ্চিত হয়েছে এবং পরিশোধিত তালিকায় স্থানান্তর করা হয়েছে!\nবরাদ্দকৃত ভর্তি পরীক্ষার রোল নম্বর: ${s.examRoll}`);
         }
 
         function autoAssignClassRolls() {
@@ -1315,18 +1395,32 @@
             const tbody = document.getElementById('student-table-body');
             tbody.innerHTML = '';
 
-            const filtered = students.filter(s => {
+            const baseMatched = students.filter(s => {
                 const matchClass = filterCls ? s.targetClass === filterCls : true;
-                const matchQuery = s.nameBn.toLowerCase().includes(query) || s.formNo.toLowerCase().includes(query);
+                const matchQuery = s.nameBn.toLowerCase().includes(query) || s.formNo.toLowerCase().includes(query) || (s.examRoll && s.examRoll.toString().includes(query));
                 return matchClass && matchQuery;
             });
 
-            if (filtered.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;">কোনো ডেটা পাওয়া যায়নি</td></tr>`;
+            const unpaidList = baseMatched.filter(s => !s.isPaid);
+            const paidList = baseMatched.filter(s => s.isPaid);
+
+            paidList.sort((a, b) => {
+                const rA = parseInt(a.examRoll, 10) || 999999;
+                const rB = parseInt(b.examRoll, 10) || 999999;
+                return rA - rB;
+            });
+
+            document.getElementById('badge-unpaid-count').innerText = unpaidList.length;
+            document.getElementById('badge-paid-count').innerText = paidList.length;
+
+            const activeList = currentPaymentTab === 'paid' ? paidList : unpaidList;
+
+            if (activeList.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;">${currentPaymentTab === 'paid' ? 'পরিশোধিত (Paid) কোনো শিক্ষার্থী পাওয়া যায়নি' : 'বাকি (Unpaid) কোনো শিক্ষার্থী পাওয়া যায়নি'}</td></tr>`;
                 return;
             }
 
-            filtered.forEach(s => {
+            activeList.forEach(s => {
                 const payBadge = s.isPaid 
                     ? `<span class="btn btn-success" style="padding:4px 10px; font-size:12px; cursor:not-allowed; opacity:0.95;" title="পেইড নিশ্চিত ও লকড"><i class="fa-solid fa-lock"></i> পেইড (Paid)</span>`
                     : `<button class="btn btn-warning" style="padding:4px 10px; font-size:12px;" onclick="confirmPaymentAndAssignRoll('${s.id}')" title="ক্লিক করে পেইড ও রোল নিশ্চিত করুন"><i class="fa-solid fa-clock"></i> বাকি (Unpaid)</button>`;
@@ -1530,13 +1624,15 @@
             const list = students.filter(s => s.targetClass === selectedClass && s.isPaid && s.examRoll);
             if (list.length === 0) return alert('ফি পরিশোধিত কোনো শিক্ষার্থী নেই!');
 
+            list.sort((a, b) => (parseInt(a.examRoll, 10) || 0) - (parseInt(b.examRoll, 10) || 0));
+
             const rows = list.map((s, i) => `
                 <tr>
                     <td style="text-align:center;">${i + 1}</td>
                     <td style="text-align:center;">${s.formNo}</td>
                     <td style="text-align:center; font-weight:bold;">${s.examRoll}</td>
                     <td><b>${s.nameBn}</b></td>
-                    <td>পিতা: ${s.fatherName}<br>মোবাইল: ${s.fatherPhone}</td>
+                    <td>পিতা: ${s.fatherName}<br>মাতা: ${s.motherName}</td>
                     <td style="width:140px; height:40px;"></td>
                 </tr>
             `).join('');
@@ -1549,7 +1645,7 @@
                     <div>তারিখ: ${settings.examDate} | সময়: ${settings.examTime}</div>
                 </div>
                 <table class="print-table">
-                    <thead><tr><th>ক্রমিক</th><th>ফরম নং</th><th>রোল</th><th>শিক্ষার্থীর নাম</th><th>পিতা ও মোবাইল</th><th>স্বাক্ষর</th></tr></thead>
+                    <thead><tr><th>ক্রমিক</th><th>ফরম নং</th><th>রোল</th><th>শিক্ষার্থীর নাম</th><th>পিতা ও মাতার নাম</th><th>স্বাক্ষর</th></tr></thead>
                     <tbody>${rows}</tbody>
                 </table>
                 <div style="display:flex; justify-content:space-between; margin-top:50px;">
@@ -1561,6 +1657,9 @@
 
         function renderResultTable() {
             const cls = document.getElementById('result-class-filter').value;
+            const passMarkVal = getPassMark();
+            document.getElementById('result-pass-mark-label').innerText = passMarkVal;
+
             const isSixth = (cls === '৬ষ্ঠ শ্রেণি');
             document.getElementById('btn-auto-section').style.display = isSixth ? 'inline-flex' : 'none';
             document.getElementById('th-section-header').style.display = isSixth ? 'table-cell' : 'none';
@@ -1569,17 +1668,17 @@
             tbody.innerHTML = '';
 
             const classStudents = students.filter(s => s.targetClass === cls && s.isPaid);
-            classStudents.sort((a, b) => ((parseFloat(b.sub1)||0)+(parseFloat(b.sub2)||0)+(parseFloat(b.sub3)||0)) - ((parseFloat(a.sub1)||0)+(parseFloat(a.sub2)||0)+(parseFloat(a.sub3)||0)));
+            classStudents.sort((a, b) => (parseFloat(b.totalMarks) || -1) - (parseFloat(a.totalMarks) || -1));
 
             if (classStudents.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="${isSixth ? 10 : 9}" style="text-align:center;">ফি পরিশোধিত কোনো শিক্ষার্থী নেই</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="${isSixth ? 7 : 6}" style="text-align:center;">ফি পরিশোধিত কোনো শিক্ষার্থী নেই</td></tr>`;
                 return;
             }
 
             classStudents.forEach((s, index) => {
-                const hasMarks = s.sub1 !== '' && s.sub2 !== '' && s.sub3 !== '';
-                const total = hasMarks ? (parseFloat(s.sub1) + parseFloat(s.sub2) + parseFloat(s.sub3)) : '';
-                const isPass = hasMarks && total >= 40;
+                const hasMarks = s.totalMarks !== undefined && s.totalMarks !== '';
+                const total = hasMarks ? parseFloat(s.totalMarks) : '';
+                const isPass = hasMarks && total >= passMarkVal;
 
                 let secTD = isSixth ? `<td>${s.allocatedSection ? `${s.allocatedSection} (রোল: ${s.sectionRoll})` : '-'}</td>` : '';
 
@@ -1589,10 +1688,7 @@
                         <td>${s.formNo}</td>
                         <td><b>${s.examRoll || 'নেই'}</b></td>
                         <td>${s.nameBn}</td>
-                        <td><input type="number" value="${s.sub1}" style="width:65px;" onchange="updateSubMarks('${s.id}', 'sub1', this.value)"></td>
-                        <td><input type="number" value="${s.sub2}" style="width:65px;" onchange="updateSubMarks('${s.id}', 'sub2', this.value)"></td>
-                        <td><input type="number" value="${s.sub3}" style="width:65px;" onchange="updateSubMarks('${s.id}', 'sub3', this.value)"></td>
-                        <td><b>${total}</b></td>
+                        <td><input type="number" step="0.5" value="${hasMarks ? s.totalMarks : ''}" placeholder="নম্বর দিন" style="width:95px;" onchange="updateTotalMarks('${s.id}', this.value)"></td>
                         <td>${!hasMarks ? '<span class="status-badge status-pending">অপেক্ষমাণ</span>' : (isPass ? '<span class="status-badge status-pass">উত্তীর্ণ</span>' : '<span class="status-badge status-fail">অনুত্তীর্ণ</span>')}</td>
                         ${secTD}
                     </tr>
@@ -1600,21 +1696,27 @@
             });
         }
 
-        function updateSubMarks(id, sub, val) {
+        function updateTotalMarks(id, val) {
             const s = students.find(st => st.id === id);
-            if (s) { s[sub] = val; localStorage.setItem('admission_students', JSON.stringify(students)); renderResultTable(); updateDashboard(); }
+            if (s) { 
+                s.totalMarks = val.trim(); 
+                localStorage.setItem('admission_students', JSON.stringify(students)); 
+                renderResultTable(); 
+                updateDashboard(); 
+            }
         }
 
         function autoDistributeSections() {
+            const passMarkVal = getPassMark();
             const classStudents = students.filter(s => s.targetClass === '৬ষ্ঠ শ্রেণি' && s.isPaid);
             classStudents.forEach(s => { s.allocatedSection = ''; s.sectionRoll = ''; });
 
             const passedStudents = classStudents.filter(s => {
-                if (!s.sub1 || !s.sub2 || !s.sub3) return false;
-                return (parseFloat(s.sub1)+parseFloat(s.sub2)+parseFloat(s.sub3)) >= 40;
-            }).sort((a, b) => ((parseFloat(b.sub1)||0)+(parseFloat(b.sub2)||0)+(parseFloat(b.sub3)||0)) - ((parseFloat(a.sub1)||0)+(parseFloat(a.sub2)||0)+(parseFloat(a.sub3)||0)));
+                if (s.totalMarks === undefined || s.totalMarks === '') return false;
+                return parseFloat(s.totalMarks) >= passMarkVal;
+            }).sort((a, b) => (parseFloat(b.totalMarks) || 0) - (parseFloat(a.totalMarks) || 0));
 
-            if (passedStudents.length === 0) return alert('উত্তীর্ণ শিক্ষার্থী পাওয়া যায়নি!');
+            if (passedStudents.length === 0) return alert(`পাস নম্বর (${passMarkVal})-এর বেশি নম্বর পাওয়া কোনো উত্তীর্ণ শিক্ষার্থী পাওয়া যায়নি!`);
 
             let kaRoll = 1, khaRoll = 1;
             passedStudents.forEach((s, index) => {
@@ -1633,10 +1735,10 @@
             const classStudents = students.filter(s => s.targetClass === cls && s.isPaid);
             if (classStudents.length === 0) return alert('কোনো শিক্ষার্থী নেই!');
 
-            classStudents.sort((a, b) => ((parseFloat(b.sub1)||0)+(parseFloat(b.sub2)||0)+(parseFloat(b.sub3)||0)) - ((parseFloat(a.sub1)||0)+(parseFloat(a.sub2)||0)+(parseFloat(a.sub3)||0)));
+            classStudents.sort((a, b) => (parseFloat(b.totalMarks) || -1) - (parseFloat(a.totalMarks) || -1));
 
             const rows = classStudents.map((s, i) => {
-                const total = (parseFloat(s.sub1)||0) + (parseFloat(s.sub2)||0) + (parseFloat(s.sub3)||0);
+                const total = (s.totalMarks !== undefined && s.totalMarks !== '') ? parseFloat(s.totalMarks) : 0;
                 let secCol = isSixth ? `<td>${s.allocatedSection ? `${s.allocatedSection} (রোল: ${s.sectionRoll})` : '-'}</td>` : '';
                 return `<tr><td style="text-align:center;"><b>${i + 1}</b></td><td style="text-align:center;">${s.formNo}</td><td style="text-align:center;">${s.examRoll || '-'}</td><td><b>${s.nameBn}</b></td><td>${s.fatherName}</td><td style="text-align:center;"><b>${total}</b></td>${secCol}</tr>`;
             }).join('');
