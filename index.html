@@ -758,6 +758,65 @@
             .print-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
             .print-table th, .print-table td { border: 1px solid #000 !important; padding: 6px 8px; font-size: 12px; text-align: left; }
             .print-table th { text-align: center; background: #eee !important; -webkit-print-color-adjust: exact; }
+
+            /* Exam Answer Script Cover Page (Tear-off Secret Code System) */
+            .print-cover-page {
+                width: 100%;
+                height: 285mm;
+                max-height: 285mm;
+                page-break-after: always;
+                box-sizing: border-box;
+                display: flex;
+                flex-direction: column;
+                justify-content: space-between;
+                border: 2px solid #000;
+                padding: 10px 14px;
+                background: #fff;
+                position: relative;
+            }
+            .print-cover-page:last-child { page-break-after: avoid; }
+
+            .cover-top-tear {
+                border: 1.5px solid #000;
+                padding: 10px 14px;
+                background: #fafafa;
+            }
+            .cover-bottom-main {
+                flex: 1;
+                border: 1.5px solid #000;
+                padding: 12px 16px;
+                margin-top: 6px;
+                display: flex;
+                flex-direction: column;
+                justify-content: space-between;
+            }
+            .cover-secret-badge {
+                border: 2px solid #000;
+                padding: 3px 12px;
+                font-size: 15px;
+                font-weight: 800;
+                letter-spacing: 1px;
+                background: #fff;
+                display: inline-block;
+            }
+            .cover-write-line {
+                border-bottom: 1.2px dotted #000;
+                flex: 1;
+                height: 20px;
+                margin-left: 6px;
+            }
+            .cover-marks-table {
+                width: 100%;
+                border-collapse: collapse;
+                margin-top: 8px;
+            }
+            .cover-marks-table th, .cover-marks-table td {
+                border: 1.2px solid #000 !important;
+                padding: 6px 8px;
+                text-align: center;
+                font-size: 12px;
+            }
+
         }
 
         @media (max-width: 900px) {
@@ -1186,6 +1245,20 @@
                             <h4>উপস্থিতি ও স্বাক্ষর শিট</h4>
                             <p style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">পরীক্ষার কক্ষের উপস্থিতি শিট</p>
                             <button class="btn btn-success" style="margin-top: 15px;" onclick="printSignatureSheet()"><i class="fa-solid fa-print"></i> স্বাক্ষর শিট প্রিন্ট</button>
+                        </div>
+                        <div class="card" style="text-align: center; margin-bottom: 0; border: 2px solid var(--royal-blue); background: #f8fafc;">
+                            <i class="fa-solid fa-book-open" style="font-size: 36px; color: var(--royal-blue); margin-bottom: 12px;"></i>
+                            <h4>উত্তরপত্রের কাভার পেজ (পেইড সংখ্যা অনুযায়ী)</h4>
+                            <p style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">সার্ভারের পেইড আবেদনকারী হিসাব করে অটো শ্রেণিভিত্তিক (৬ষ্ঠ → ৯ম) কাভার পেজ ও গোপন কোড</p>
+                            <div style="margin-top: 12px; display: flex; flex-direction: column; gap: 7px; align-items: center;">
+                                <button class="btn" style="background: var(--royal-blue); width: 100%; justify-content: center;" onclick="printExamCoverPagesFromPaid()">
+                                    <i class="fa-solid fa-wand-magic-sparkles"></i> অটো কাভার পেজ প্রিন্ট (পেইড অনুযায়ী)
+                                </button>
+                                <div style="display: flex; gap: 5px; width: 100%; justify-content: center; align-items: center; margin-top: 2px;">
+                                    <input type="number" id="cover-extra-count" min="0" max="200" value="0" title="অতিরিক্ত রিজার্ভ কপি (ঐচ্ছিক)" placeholder="অতিরিক্ত (0)" style="width: 95px; padding: 5px 8px; text-align: center; font-size: 12px;">
+                                    <span style="font-size: 11px; color: var(--text-muted);">টি অতিরিক্ত রিজার্ভ কপি (প্রতি শ্রেণিতে)</span>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -1830,6 +1903,8 @@
             alert('সেটিংস সফলভাবে সংরক্ষিত ও আপডেট হয়েছে!');
         }
 
+        let deletedFormNos = JSON.parse(localStorage.getItem('deleted_admission_form_nos')) || [];
+
         function syncDataFromSheet() {
             fetch(SCRIPT_URL + "?action=getData")
             .then(res => res.json())
@@ -1838,26 +1913,28 @@
                     const localMap = {};
                     students.forEach(st => { localMap[st.formNo] = st; });
 
-                    students = data.students.map(remoteSt => {
-                        const localSt = localMap[remoteSt.formNo];
-                        if (localSt) {
-                            const legacyTotal = (localSt.totalMarks !== undefined && localSt.totalMarks !== '') 
-                                ? localSt.totalMarks 
-                                : ((localSt.sub1 !== '' || localSt.sub2 !== '' || localSt.sub3 !== '') 
-                                    ? ((parseFloat(localSt.sub1)||0) + (parseFloat(localSt.sub2)||0) + (parseFloat(localSt.sub3)||0)).toString() 
-                                    : '');
+                    students = data.students
+                        .filter(remoteSt => !deletedFormNos.includes((remoteSt.formNo || '').toString().trim()))
+                        .map(remoteSt => {
+                            const localSt = localMap[remoteSt.formNo];
+                            if (localSt) {
+                                const legacyTotal = (localSt.totalMarks !== undefined && localSt.totalMarks !== '') 
+                                    ? localSt.totalMarks 
+                                    : ((localSt.sub1 !== '' || localSt.sub2 !== '' || localSt.sub3 !== '') 
+                                        ? ((parseFloat(localSt.sub1)||0) + (parseFloat(localSt.sub2)||0) + (parseFloat(localSt.sub3)||0)).toString() 
+                                        : '');
 
-                            return {
-                                ...remoteSt,
-                                isPaid: remoteSt.isPaid || localSt.isPaid,
-                                examRoll: remoteSt.examRoll || localSt.examRoll,
-                                totalMarks: legacyTotal,
-                                allocatedSection: localSt.allocatedSection || '',
-                                sectionRoll: localSt.sectionRoll || ''
-                            };
-                        }
-                        return { ...remoteSt, totalMarks: remoteSt.totalMarks || '' };
-                    });
+                                return {
+                                    ...remoteSt,
+                                    isPaid: remoteSt.isPaid || localSt.isPaid,
+                                    examRoll: remoteSt.examRoll || localSt.examRoll,
+                                    totalMarks: legacyTotal,
+                                    allocatedSection: localSt.allocatedSection || '',
+                                    sectionRoll: localSt.sectionRoll || ''
+                                };
+                            }
+                            return { ...remoteSt, totalMarks: remoteSt.totalMarks || '' };
+                        });
 
                     localStorage.setItem('admission_students', JSON.stringify(students));
                     if (isAdmin) {
@@ -1872,11 +1949,26 @@
             });
         }
 
+        function generateUniqueFormNo() {
+            let code;
+            do {
+                code = 'MHS-' + Math.floor(1000 + Math.random() * 9000);
+            } while (students.some(st => st.formNo && st.formNo.toString().trim().toLowerCase() === code.toLowerCase()));
+            return code;
+        }
+
         function submitPublicForm(e) {
             e.preventDefault();
             let formNoInput = document.getElementById('pub-formNo').value.trim();
             if (!formNoInput) {
-                formNoInput = 'MHS-' + Math.floor(1000 + Math.random() * 9000);
+                formNoInput = generateUniqueFormNo();
+            } else {
+                const isDuplicate = students.some(st => st.formNo && st.formNo.toString().trim().toLowerCase() === formNoInput.toLowerCase());
+                if (isDuplicate) {
+                    alert(`দুঃখিত! "${formNoInput}" ফরম নম্বরটি ইতিমধ্যে ব্যবহৃত হয়েছে। অনুগ্রহ করে ভিন্ন একটি ফরম নম্বর দিন অথবা ঘরটি খালি রাখুন (তাহলে স্বয়ংক্রিয়ভাবে নতুন ফরম নম্বর তৈরি হবে)।`);
+                    document.getElementById('pub-formNo').focus();
+                    return;
+                }
             }
 
             const student = {
@@ -2082,10 +2174,32 @@
         }
 
         function deleteStudent(id) {
-            if (!confirm('মুছে ফেলতে চান?')) return;
+            const target = students.find(s => s.id === id);
+            if (!target) return;
+            if (!confirm(`আপনি কি নিশ্চিত যে "${target.nameBn}" (ফরম নং: ${target.formNo})-এর আবেদনটি স্থায়ীভাবে মুছে ফেলতে চান?`)) return;
+
+            const fNo = (target.formNo || '').toString().trim();
+            if (fNo && !deletedFormNos.includes(fNo)) {
+                deletedFormNos.push(fNo);
+                localStorage.setItem('deleted_admission_form_nos', JSON.stringify(deletedFormNos));
+            }
+
             students = students.filter(s => s.id !== id);
             localStorage.setItem('admission_students', JSON.stringify(students));
-            renderStudentTable(); updateDashboard();
+            renderStudentTable();
+            updateDashboard();
+
+            // Google Sheet / Server থেকেও ডিলিট রিকোয়েস্ট পাঠানো
+            fetch(SCRIPT_URL, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: "deleteStudent",
+                    formNo: fNo,
+                    id: target.id
+                })
+            }).catch(err => console.error("Delete sync error:", err));
         }
 
         // ================= PRINT PDF BUILDERS =================
@@ -2254,6 +2368,205 @@
         function getStudentsForPrint() {
             const selectedClass = document.getElementById('print-class-select').value;
             return selectedClass === 'ALL' ? students : students.filter(s => s.targetClass === selectedClass);
+        }
+
+
+        function getClassCodePrefix(cls) {
+            if (cls.includes('২য়')) return 'C2';
+            if (cls.includes('৩য়')) return 'C3';
+            if (cls.includes('৪র্থ')) return 'C4';
+            if (cls.includes('৫ম')) return 'C5';
+            if (cls.includes('৬ষ্ঠ')) return 'C6';
+            if (cls.includes('৭ম')) return 'C7';
+            if (cls.includes('৮ম')) return 'C8';
+            if (cls.includes('৯ম')) return 'C9';
+            return 'ADM';
+        }
+
+        function printExamCoverPagesFromPaid() {
+            const selectedClass = document.getElementById('print-class-select').value;
+            const extraReserve = Math.max(0, parseInt(document.getElementById('cover-extra-count').value, 10) || 0);
+
+            // ক্রমানুসারে শ্রেণির তালিকা (৬ষ্ঠ, ৭ম, ৮ম, ৯ম এবং প্রাথমিক শ্রেণিসমূহ)
+            const orderedClasses = [
+                '৬ষ্ঠ শ্রেণি',
+                '৭ম শ্রেণি',
+                '৮ম শ্রেণি',
+                '৯ম শ্রেণি',
+                '২য় শ্রেণি',
+                '৩য় শ্রেণি',
+                '৪র্থ শ্রেণি',
+                '৫ম শ্রেণি'
+            ];
+
+            const targetClasses = (selectedClass === 'ALL') ? orderedClasses : [selectedClass];
+            const logoSrc = settings.customLogo || 'logo.jpg';
+            const usedCodes = new Set();
+            const coverItems = [];
+            const summaryLines = [];
+
+            targetClasses.forEach(cls => {
+                const paidStudentsInClass = students.filter(s => s.targetClass === cls && s.isPaid);
+                const paidCount = paidStudentsInClass.length;
+                if (paidCount === 0 && selectedClass === 'ALL') return;
+
+                const totalForClass = paidCount + extraReserve;
+                if (totalForClass <= 0) return;
+
+                const prefix = getClassCodePrefix(cls);
+                let generatedForClass = 0;
+
+                while (generatedForClass < totalForClass) {
+                    const randPart = Math.floor(10000 + Math.random() * 90000);
+                    const code = `${prefix}-${randPart}`;
+                    if (!usedCodes.has(code)) {
+                        usedCodes.add(code);
+                        coverItems.push({
+                            targetClass: cls,
+                            secretCode: code
+                        });
+                        generatedForClass++;
+                    }
+                }
+
+                summaryLines.push(`${cls}: ${paidCount} জন পেইড${extraReserve > 0 ? ` + ${extraReserve} রিজার্ভ = ${totalForClass}টি` : 'টি'}`);
+            });
+
+            if (coverItems.length === 0) {
+                alert('সার্ভারে ফি পরিশোধিত (Paid) কোনো শিক্ষার্থী পাওয়া যায়নি! আগে পেমেন্ট নিশ্চিত করুন অথবা ডাটা রিফ্রেশ করুন।');
+                return;
+            }
+
+            const confirmMsg = `সার্ভারের পরিশোধিত (Paid) আবেদনকারীর হিসাব অনুযায়ী মোট ${coverItems.length}টি কাভার পেজ প্রস্তুত হয়েছে:\n\n• ${summaryLines.join('\n• ')}\n\nক্রম: ${targetClasses.filter(c => coverItems.some(item => item.targetClass === c)).join(' → ')}\n\nপ্রিন্ট / PDF করতে OK চাপুন।`;
+            if (!confirm(confirmMsg)) return;
+
+            const pagesHTML = coverItems.map(item => `
+                <div class="print-cover-page">
+                    <!-- উপরের অংশ: পরীক্ষা শেষে ছিঁড়ে আলাদা করার অংশ (শিক্ষার্থীর পরিচয় ও গোপন কোড) -->
+                    <div class="cover-top-tear">
+                        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1.5px solid #000; padding-bottom:4px; margin-bottom:8px;">
+                            <div style="display:flex; align-items:center; gap:8px;">
+                                <img src="${logoSrc}" onerror="this.style.display='none'" style="width:34px; height:34px; object-fit:contain;" alt="Logo">
+                                <div>
+                                    <div style="font-size:14px; font-weight:700;">${settings.schoolName}</div>
+                                    <div style="font-size:10px;">ভর্তি পরীক্ষা - ${settings.session} | শ্রেণি: <b>${item.targetClass}</b> (অফিস কর্তৃক সংরক্ষিত অংশ)</div>
+                                </div>
+                            </div>
+                            <div style="text-align:right;">
+                                <div style="font-size:9.5px; font-weight:600; margin-bottom:2px;">গোপন কোড নং:</div>
+                                <div class="cover-secret-badge">${item.secretCode}</div>
+                            </div>
+                        </div>
+
+                        <div style="font-size:12px; line-height:1.9;">
+                            <div style="display:flex; gap:12px; margin-bottom:4px;">
+                                <div style="flex:1.4; display:flex; align-items:flex-end;"><b>শিক্ষার্থীর নাম:</b><span class="cover-write-line"></span></div>
+                                <div style="flex:1; display:flex; align-items:flex-end;"><b>পরীক্ষার রোল নং:</b><span class="cover-write-line"></span></div>
+                            </div>
+                            <div style="display:flex; gap:12px; margin-bottom:4px;">
+                                <div style="flex:1.4; display:flex; align-items:flex-end;"><b>পিতার নাম:</b><span class="cover-write-line"></span></div>
+                                <div style="flex:1; display:flex; align-items:flex-end;"><b>ফরম নং:</b><span class="cover-write-line"></span></div>
+                            </div>
+                            <div style="display:flex; gap:12px; margin-top:14px;">
+                                <div style="flex:1; display:flex; align-items:flex-end;"><b>পরীক্ষার্থীর স্বাক্ষর:</b><span class="cover-write-line"></span></div>
+                                <div style="flex:1; display:flex; align-items:flex-end;"><b>কক্ষ পরিদর্শকের স্বাক্ষর ও তাং:</b><span class="cover-write-line"></span></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- কাটার দাগ -->
+                    <div class="cut-divider" style="margin: 8px 0;">
+                        <span>✂️ পরীক্ষা শেষে এখান থেকে কেটে উপরের অংশ আলাদা করে সংরক্ষণ করুন ✂️</span>
+                    </div>
+
+                    <!-- নিচের মূল অংশ: উত্তরপত্রের সাথে সংযুক্ত থাকবে (শুধুমাত্র গোপন কোড থাকবে, কোনো নাম/রোল থাকবে না) -->
+                    <div class="cover-bottom-main">
+                        <div>
+                            <div class="print-school-header" style="margin-bottom:10px; padding-bottom:6px;">
+                                <img src="${logoSrc}" onerror="this.style.display='none'" alt="Logo">
+                                <h1>${settings.schoolName}</h1>
+                                <p>${settings.schoolAddress} | ${settings.estd}</p>
+                                <div class="print-form-title">ভর্তি পরীক্ষার উত্তরপত্র - ${settings.session}</div>
+                            </div>
+
+                            <div style="display:flex; justify-content:space-between; align-items:center; border:1.5px solid #000; padding:8px 12px; background:#f8fafc; margin-bottom:12px;">
+                                <div style="font-size:13px;">
+                                    <div><b>ভর্তিচ্ছু শ্রেণি:</b> <span style="font-size:16px; font-weight:800;">${item.targetClass}</span></div>
+                                    <div style="margin-top:3px;"><b>পরীক্ষার তারিখ:</b> ${settings.examDate}</div>
+                                </div>
+                                <div style="text-align:right;">
+                                    <div style="font-size:10px; font-weight:700; margin-bottom:2px;">গোপন কোড নং (মূল্যায়নের জন্য):</div>
+                                    <div class="cover-secret-badge" style="font-size:18px; padding:4px 16px;">${item.secretCode}</div>
+                                </div>
+                            </div>
+
+                            <div style="border:1px solid #000; padding:8px 12px; font-size:11.5px; line-height:1.55; margin-bottom:14px;">
+                                <b>পরীক্ষার্থীদের প্রতি নির্দেশাবলী:</b><br>
+                                ১. উপরের নির্ধারিত অংশে নিজের নাম, পিতার নাম, পরীক্ষার রোল নম্বর ও ফরম নম্বর স্পষ্ট অক্ষরে লিখতে হবে।<br>
+                                ২. নিচের এই অংশে কোনো অবস্থাতেই নাম, রোল নম্বর বা কোনো সাংকেতিক চিহ্ন লেখা যাবে না। লিখলে উত্তরপত্র বাতিল বলে গণ্য হবে।<br>
+                                ৩. প্রশ্নপত্রের নির্দেশনা অনুযায়ী নির্ধারিত স্থানে পরিচ্ছন্নভাবে উত্তর লিখতে হবে।
+                            </div>
+
+                            <div style="font-weight:700; font-size:13px; margin-bottom:6px; text-align:center;">
+                                [ শুধুমাত্র পরীক্ষক ও নিরীক্ষকের ব্যবহারের জন্য — বিষয়ভিত্তিক নম্বর ছক ]
+                            </div>
+                            <table class="cover-marks-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width:28%; font-size:13px;">বিষয়</th>
+                                        <th style="width:22%; font-size:13px;">পূর্ণমান</th>
+                                        <th style="width:25%; font-size:13px;">প্রাপ্ত নম্বর</th>
+                                        <th style="width:25%; font-size:13px;">পরীক্ষকের স্বাক্ষর</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td style="font-weight:700; font-size:13px; text-align:left; padding-left:14px;">১. বাংলা</td>
+                                        <td style="font-weight:700; font-size:13px;">৩০</td>
+                                        <td style="height:34px;"></td>
+                                        <td></td>
+                                    </tr>
+                                    <tr>
+                                        <td style="font-weight:700; font-size:13px; text-align:left; padding-left:14px;">২. ইংরেজি</td>
+                                        <td style="font-weight:700; font-size:13px;">৩০</td>
+                                        <td style="height:34px;"></td>
+                                        <td></td>
+                                    </tr>
+                                    <tr>
+                                        <td style="font-weight:700; font-size:13px; text-align:left; padding-left:14px;">৩. গণিত</td>
+                                        <td style="font-weight:700; font-size:13px;">৪০</td>
+                                        <td style="height:34px;"></td>
+                                        <td></td>
+                                    </tr>
+                                    <tr style="background:#f1f5f9;">
+                                        <td style="font-weight:800; font-size:13.5px; text-align:left; padding-left:14px;">সর্বমোট নম্বর</td>
+                                        <td style="font-weight:800; font-size:13.5px;">১০০</td>
+                                        <td style="height:36px;"></td>
+                                        <td></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                            <div style="display:flex; gap:14px; margin-top:12px; font-size:12.5px;">
+                                <div style="flex:1; border:1px solid #000; padding:9px;">
+                                    <b>প্রাপ্ত মোট নম্বর (অঙ্কে):</b>
+                                </div>
+                                <div style="flex:1.7; border:1px solid #000; padding:9px;">
+                                    <b>কথায়:</b>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="signature-area" style="margin-top:32px;">
+                            <div class="sign-line">পরীক্ষকের স্বাক্ষর ও তারিখ</div>
+                            <div class="sign-line">নিরীক্ষকের স্বাক্ষর ও তারিখ</div>
+                            <div class="sign-line">প্রধান পরীক্ষক / প্রধান শিক্ষক</div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+
+            triggerPrint(pagesHTML);
         }
 
         function printSignatureSheet() {
