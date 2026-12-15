@@ -625,6 +625,68 @@
             gap: 15px;
         }
 
+        /* Quick Sequential Marks Entry Modal */
+        .quick-marks-card {
+            background: #f8fafc;
+            border: 2px solid #cbd5e1;
+            border-radius: 16px;
+            padding: 22px;
+        }
+        .quick-student-banner {
+            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+            color: #ffffff;
+            border-radius: 14px;
+            padding: 18px 20px;
+            margin-bottom: 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .quick-roll-pill {
+            background: #fde047;
+            color: #0f172a;
+            font-weight: 800;
+            font-size: 22px;
+            padding: 6px 18px;
+            border-radius: 10px;
+            display: inline-block;
+        }
+        .quick-name-display {
+            font-size: 21px;
+            font-weight: 700;
+            color: #ffffff;
+            margin-top: 4px;
+        }
+        .quick-marks-input {
+            width: 100%;
+            font-size: 24px !important;
+            font-weight: 800 !important;
+            text-align: center !important;
+            padding: 14px 18px !important;
+            border: 2.5px solid var(--accent) !important;
+            border-radius: 12px !important;
+            background: #ffffff !important;
+            color: #0f172a !important;
+        }
+        .quick-marks-input:focus {
+            border-color: var(--success) !important;
+            box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.2) !important;
+        }
+        .quick-progress-bar {
+            height: 8px;
+            background: #e2e8f0;
+            border-radius: 99px;
+            overflow: hidden;
+            margin-bottom: 16px;
+        }
+        .quick-progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent), var(--success));
+            transition: width 0.25s ease;
+        }
+
         /* Login Modal */
         .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(5px); z-index: 1100; align-items: center; justify-content: center; padding: 15px; }
         .modal-overlay.show { display: flex; }
@@ -863,7 +925,7 @@
 
             <div class="notice-countdown-box">
                 <div class="notice-text">
-                    📢 <b>ভর্তি বিজ্ঞপ্তি ২০২৭:</b> ৬ষ্ঠ, ৭ম, ৮ম ও ৯ম শ্রেণীতে ভর্তির জন্য ফরম বিতরণ ও জমা চলবে <b>১০/১১/২০২৬ থেকে ১৩/১২/২০২৬ পর্যন্ত</b> (ছুটির দিন ব্যতীত, সকাল ১০টা থেকে বিকাল ৪টা)। নির্ধারিত তারিখের মধ্যে অনলাইনে ফরম পূরণপূর্বক প্রিন্ট করে বিদ্যালয়ে জমা দিন।
+                    📢 <b>ভর্তি বিজ্ঞপ্তি ২০২৭:</b> ৬ষ্ঠ, ৭ম, ৮ম ও ৯ম শ্রেণীতে ভর্তির জন্য ফরম বিতরণ ও জমা চলবে <b>১০/১১/২০২৬ থেকে ১৬/১২/২০২৬ পর্যন্ত</b> (ছুটির দিন ব্যতীত, সকাল ১০টা থেকে বিকাল ৪টা)। নির্ধারিত তারিখের মধ্যে অনলাইনে ফরম পূরণপূর্বক প্রিন্ট করে বিদ্যালয়ে জমা দিন।
                 </div>
 
                 <div class="exam-date-highlight">
@@ -1282,6 +1344,9 @@
                             <button id="btn-auto-section" class="btn btn-accent" onclick="autoDistributeSections()">
                                 <i class="fa-solid fa-code-branch"></i> অটো শাখা বণ্টন (শুধু ৬ষ্ঠ শ্রেণি)
                             </button>
+                            <button type="button" class="btn btn-success" onclick="openQuickMarksModal()" style="font-size: 14.5px; padding: 8px 16px;">
+                                <i class="fa-solid fa-bolt"></i> ফলাফল দিন
+                            </button>
                             <button class="btn btn-primary" onclick="printMeritList()"><i class="fa-solid fa-print"></i> মেধাতালিকা প্রিন্ট</button>
                         </div>
                     </div>
@@ -1363,6 +1428,22 @@
         </main>
     </div>
 
+    <!-- ==================== MODAL WINDOW: QUICK SEQUENTIAL MARKS ENTRY ==================== -->
+    <div id="quick-marks-modal" class="window-modal-overlay no-print">
+        <div class="window-dialog medium">
+            <div class="window-header" style="background: linear-gradient(135deg, #065f46 0%, #1e3a8a 100%);">
+                <h3>
+                    <i class="fa-solid fa-bolt" style="color: #fde047;"></i>
+                    দ্রুত ফলাফল দিন (পরপর রোল অনুযায়ী নম্বর এন্ট্রি)
+                </h3>
+                <button class="window-close-btn" onclick="closeQuickMarksModal()">
+                    <i class="fa-solid fa-xmark"></i> বন্ধ করুন
+                </button>
+            </div>
+            <div class="window-body" id="quick-marks-body"></div>
+        </div>
+    </div>
+
     <!-- Login Modal -->
     <div id="login-modal" class="modal-overlay no-print">
         <div class="login-box">
@@ -1438,13 +1519,46 @@
             syncDataFromSheet();
         };
 
+        const ADMISSION_DEADLINE = new Date("Dec 16, 2026 23:59:59").getTime();
+
+        function isAdmissionOpen() {
+            return Date.now() <= ADMISSION_DEADLINE;
+        }
+
+        function enforceAdmissionDeadlineState() {
+            const open = isAdmissionOpen();
+            const formBtn = document.querySelector('.btn-hero-primary');
+            const submitBtn = document.getElementById('submit-btn');
+
+            if (formBtn) {
+                if (!open) {
+                    formBtn.style.opacity = '0.6';
+                    formBtn.title = '১৬ ডিসেম্বর রাত ১২টার পর অনলাইন ভর্তি ফরম বন্ধ হয়ে গেছে';
+                } else {
+                    formBtn.style.opacity = '1';
+                    formBtn.title = '১৬ ডিসেম্বর রাত ১২টা পর্যন্ত খোলা';
+                }
+            }
+
+            if (!open) {
+                if (submitBtn) submitBtn.disabled = true;
+                const modal = document.getElementById('admission-window-modal');
+                if (modal && modal.classList.contains('show')) {
+                    closeAdmissionWindow();
+                    alert('দুঃখিত! ১৬ ডিসেম্বর রাত ১২টার পর অনলাইন ভর্তি ফরম পূরণের সময়সীমা শেষ হয়ে গেছে এবং ফরমটি স্বয়ংক্রিয়ভাবে বন্ধ হয়ে গেছে।');
+                }
+            } else {
+                if (submitBtn) submitBtn.disabled = false;
+            }
+        }
+
         function startCountdown() {
-            const countDownDate = new Date("Dec 13, 2026 16:00:00").getTime();
-            setInterval(() => {
+            const updateClock = () => {
                 const now = new Date().getTime();
-                const distance = countDownDate - now;
-                if (distance < 0) {
-                    document.getElementById("countdown-clock").innerHTML = "<span>ফরম জমাদানের সময় শেষ হয়েছে</span>";
+                const distance = ADMISSION_DEADLINE - now;
+                if (distance <= 0) {
+                    document.getElementById("countdown-clock").innerHTML = "<span style='color:#fca5a5;'>⛔ ১৬ ডিসেম্বর রাত ১২টা অতিক্রান্ত — ফরম পূরণ ও জমাদানের সময় শেষ হয়েছে</span>";
+                    enforceAdmissionDeadlineState();
                     return;
                 }
                 const days = Math.floor(distance / (1000 * 60 * 60 * 24));
@@ -1453,17 +1567,24 @@
                 const seconds = Math.floor((distance % (1000 * 60)) / 1000);
                 
                 document.getElementById("countdown-clock").innerHTML = `
-                    ⏳ সময় বাকি: 
+                    ⏳ সময় বাকি (১৬ ডিসেম্বর রাত ১২টা পর্যন্ত): 
                     <span class="countdown-item">${days} দিন</span> 
                     <span class="countdown-item">${hours} ঘন্টা</span> 
                     <span class="countdown-item">${minutes} মিনিট</span> 
                     <span class="countdown-item">${seconds} সেকেন্ড</span>
                 `;
-            }, 1000);
+            };
+            updateClock();
+            setInterval(updateClock, 1000);
         }
 
         /* ================= STANDALONE WINDOW CONTROLS ================= */
         function openAdmissionWindow() {
+            if (!isAdmissionOpen()) {
+                enforceAdmissionDeadlineState();
+                alert('দুঃখিত! ১৬ ডিসেম্বর রাত ১২টার পর অনলাইন ভর্তি ফরম বন্ধ হয়ে গেছে। এখন আর ফরম চালু করা যাবে না।');
+                return;
+            }
             document.getElementById('admission-form-step').style.display = 'block';
             document.getElementById('admission-submitted-step').style.display = 'none';
             document.getElementById('admission-window-modal').classList.add('show');
@@ -1958,6 +2079,11 @@
 
         function submitPublicForm(e) {
             e.preventDefault();
+            if (!isAdmissionOpen()) {
+                enforceAdmissionDeadlineState();
+                alert('দুঃখিত! ১৬ ডিসেম্বর রাত ১২টা পার হয়ে যাওয়ায় ফরমটি বন্ধ হয়ে গেছে। আবেদন সাবমিট করা যাবে না।');
+                return;
+            }
             let formNoInput = document.getElementById('pub-formNo').value.trim();
             if (!formNoInput) {
                 formNoInput = generateUniqueFormNo();
@@ -2569,6 +2695,182 @@
                     </tr>
                 `;
             });
+        }
+
+        /* ================= QUICK SEQUENTIAL MARKS ENTRY ("ফলাফল দিন") ================= */
+        let quickEntryQueue = [];
+        let quickEntryIndex = 0;
+
+        function getOrderedClassStudentsForMarks(cls) {
+            const list = students.filter(s => s.targetClass === cls && s.isPaid);
+            return list.sort((a, b) => {
+                const rA = parseInt(a.examRoll, 10);
+                const rB = parseInt(b.examRoll, 10);
+                if (!isNaN(rA) && !isNaN(rB) && rA !== rB) return rA - rB;
+                if (!isNaN(rA) && isNaN(rB)) return -1;
+                if (isNaN(rA) && !isNaN(rB)) return 1;
+                return (a.formNo || '').localeCompare(b.formNo || '');
+            });
+        }
+
+        function openQuickMarksModal() {
+            const cls = document.getElementById('result-class-filter').value;
+            quickEntryQueue = getOrderedClassStudentsForMarks(cls);
+
+            if (quickEntryQueue.length === 0) {
+                alert(`${cls}-এর ফি পরিশোধিত (Paid) কোনো শিক্ষার্থী পাওয়া যায়নি!`);
+                return;
+            }
+
+            // প্রথম যে শিক্ষার্থীর নম্বর এখনো বসানো হয়নি সেখান থেকে শুরু হবে; সব বসানো থাকলে প্রথম জন থেকে শুরু হবে
+            const firstUnmarkedIdx = quickEntryQueue.findIndex(s => s.totalMarks === undefined || s.totalMarks === '');
+            quickEntryIndex = firstUnmarkedIdx >= 0 ? firstUnmarkedIdx : 0;
+
+            document.getElementById('quick-marks-modal').classList.add('show');
+            document.body.style.overflow = 'hidden';
+            renderQuickMarksStep();
+        }
+
+        function closeQuickMarksModal() {
+            document.getElementById('quick-marks-modal').classList.remove('show');
+            document.body.style.overflow = '';
+            renderResultTable();
+            updateDashboard();
+        }
+
+        function jumpToQuickStudent(idx) {
+            if (idx >= 0 && idx < quickEntryQueue.length) {
+                quickEntryIndex = idx;
+                renderQuickMarksStep();
+            }
+        }
+
+        function renderQuickMarksStep() {
+            const container = document.getElementById('quick-marks-body');
+            const cls = document.getElementById('result-class-filter').value;
+            const totalCount = quickEntryQueue.length;
+
+            if (quickEntryIndex >= totalCount) {
+                const completedCount = quickEntryQueue.filter(s => s.totalMarks !== undefined && s.totalMarks !== '').length;
+                container.innerHTML = `
+                    <div style="text-align:center; padding:28px 18px; background:#ecfdf5; border:2px solid #10b981; border-radius:16px;">
+                        <i class="fa-solid fa-circle-check" style="font-size:48px; color:#10b981; margin-bottom:10px;"></i>
+                        <h4 style="font-size:21px; color:#065f46; margin-bottom:6px;">${cls}-এর সকল শিক্ষার্থীর নম্বর এন্ট্রি সম্পন্ন হয়েছে!</h4>
+                        <p style="font-size:14.5px; color:#047857; margin-bottom:18px;">
+                            মোট শিক্ষার্থী: <b>${totalCount}</b> জন | নম্বর বসানো হয়েছে: <b>${completedCount}</b> জন
+                        </p>
+                        <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
+                            <button type="button" class="btn btn-outline" onclick="jumpToQuickStudent(0)">
+                                <i class="fa-solid fa-rotate-left"></i> প্রথম রোল থেকে আবার দেখুন
+                            </button>
+                            <button type="button" class="btn btn-success" onclick="closeQuickMarksModal()" style="padding:11px 22px; font-size:15px;">
+                                <i class="fa-solid fa-check"></i> সম্পন্ন ও মূল তালিকায় ফিরুন
+                            </button>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            const student = quickEntryQueue[quickEntryIndex];
+            const markedSoFar = quickEntryQueue.filter(s => s.totalMarks !== undefined && s.totalMarks !== '').length;
+            const progressPct = Math.round((markedSoFar / totalCount) * 100);
+            const existingMark = (student.totalMarks !== undefined && student.totalMarks !== '') ? student.totalMarks : '';
+
+            container.innerHTML = `
+                <div class="quick-marks-card">
+                    <div style="display:flex; justify-content:space-between; align-items:center; font-size:13.5px; font-weight:700; color:#475569; margin-bottom:6px;">
+                        <span>শ্রেণি: <b style="color:#1e3a8a;">${cls}</b></span>
+                        <span>অগ্রগতি: ${markedSoFar} / ${totalCount} সম্পন্ন (${quickEntryIndex + 1} নং সারিতে আছেন)</span>
+                    </div>
+                    <div class="quick-progress-bar">
+                        <div class="quick-progress-fill" style="width:${progressPct}%;"></div>
+                    </div>
+
+                    <div class="quick-student-banner">
+                        <div>
+                            <div style="font-size:12.5px; color:#cbd5e1;">শিক্ষার্থীর নাম ও তথ্য</div>
+                            <div class="quick-name-display">${student.nameBn}</div>
+                            <div style="font-size:13px; color:#e2e8f0; margin-top:4px;">
+                                ফরম নং: <b>${student.formNo}</b> &nbsp;|&nbsp; পিতা: <b>${student.fatherName}</b>
+                            </div>
+                        </div>
+                        <div style="text-align:right;">
+                            <div style="font-size:12px; color:#fde047; font-weight:700; margin-bottom:4px;">রোল নম্বর</div>
+                            <div class="quick-roll-pill">${student.examRoll || 'রোল নেই'}</div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="quick-mark-input" style="font-size:15px; color:#0f172a; margin-bottom:8px;">
+                            কত নম্বর পেয়েছে তা লিখুন এবং <span style="color:#dc2626;">Enter</span> চাপুন (স্বয়ংক্রিয়ভাবে পরের রোলে চলে যাবে):
+                        </label>
+                        <input type="number" id="quick-mark-input" class="quick-marks-input" step="0.5" min="0" max="100" value="${existingMark}" placeholder="প্রাপ্ত নম্বর লিখুন..." onwheel="this.blur()" onkeydown="handleQuickMarkKeydown(event)">
+                    </div>
+
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:18px; flex-wrap:wrap;">
+                        <button type="button" class="btn btn-outline" onclick="jumpToQuickStudent(${quickEntryIndex - 1})" ${quickEntryIndex === 0 ? 'disabled style="opacity:0.45; cursor:not-allowed;"' : ''}>
+                            <i class="fa-solid fa-arrow-left"></i> আগের রোল
+                        </button>
+                        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                            <button type="button" class="btn btn-outline" onclick="jumpToQuickStudent(${quickEntryIndex + 1})">
+                                স্কিপ / পরের রোল <i class="fa-solid fa-arrow-right"></i>
+                            </button>
+                            <button type="button" class="btn btn-success" onclick="saveQuickMarkAndAdvance()" style="padding:11px 22px; font-size:15px;">
+                                সেভ ও পরের রোল <i class="fa-solid fa-forward-step"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            setTimeout(() => {
+                const inp = document.getElementById('quick-mark-input');
+                if (inp) {
+                    inp.focus();
+                    inp.select();
+                }
+            }, 40);
+        }
+
+        function handleQuickMarkKeydown(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                saveQuickMarkAndAdvance();
+            }
+        }
+
+        function saveQuickMarkAndAdvance() {
+            const inp = document.getElementById('quick-mark-input');
+            if (!inp) return;
+
+            const rawVal = inp.value.trim();
+            if (rawVal === '') {
+                alert('দয়া করে প্রাপ্ত নম্বর লিখুন অথবা "স্কিপ / পরের রোল" বাটনে চাপুন।');
+                inp.focus();
+                return;
+            }
+
+            const numVal = parseFloat(rawVal);
+            if (isNaN(numVal) || numVal < 0) {
+                alert('সঠিক নম্বর দিন!');
+                inp.focus();
+                return;
+            }
+
+            const currentStudent = quickEntryQueue[quickEntryIndex];
+            const masterStudent = students.find(s => s.id === currentStudent.id);
+            if (masterStudent) {
+                masterStudent.totalMarks = rawVal;
+                delete masterStudent._editingMarks;
+            }
+            currentStudent.totalMarks = rawVal;
+
+            const cleanStudents = students.map(({ _editingMarks, ...rest }) => rest);
+            localStorage.setItem('admission_students', JSON.stringify(cleanStudents));
+
+            quickEntryIndex++;
+            renderQuickMarksStep();
         }
 
         function saveLockedMarks(id) {
