@@ -1489,6 +1489,7 @@
                             <div class="form-group"><label>শিক্ষাবর্ষ</label><input type="text" id="cfg-session"></div>
                             <div class="form-group"><label>ভর্তি পরীক্ষার ফরম ফি *</label><input type="text" id="cfg-admission-fee" required placeholder="যেমন: ১২০ টাকা"></div>
                             <div class="form-group"><label>পাস নম্বর (Pass Mark) *</label><input type="number" step="0.5" min="0" id="cfg-pass-mark" required placeholder="যেমন: 40"></div>
+                            <div class="form-group"><label>ওয়েটিং লিস্টের সীমা (Waitlist Limit / Minimum Mark) *</label><input type="number" step="0.5" min="0" id="cfg-waitlist-threshold" required placeholder="যেমন: 30"></div>
                             <div class="form-group"><label>পরীক্ষার তারিখ</label><input type="text" id="cfg-exam-date"></div>
                             <div class="form-group"><label>পরীক্ষার সময়</label><input type="text" id="cfg-exam-time"></div>
                             <div class="form-group">
@@ -1576,7 +1577,7 @@
 
     <script>
         // Google Apps Script Web App URL
-        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwhIN2TdNjQb3nTx39zuaSjZVttNYQdR0MNTVFeiqxqYAN19fBl1SmKerjEvTR63BrV/exec";
+        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycby7QMjp-2xgtcx8PX6_lemmHUK5Z_r_GcnsYaaISEWh3C4M6hTWJqvRfeEh-Xp7UmH7_w/exec";
 
         let students = JSON.parse(localStorage.getItem('admission_students')) || [];
         let settings = JSON.parse(localStorage.getItem('admission_settings')) || {
@@ -1586,6 +1587,7 @@
             session: '২০২৭',
             admissionFee: '১২০ টাকা',
             passMark: 40,
+            waitlistThreshold: 30,
             examDate: '১৭ ডিসেম্বর ২০২৬',
             examTime: 'সকাল ১০:০০ ঘটিকা',
             resultDate: '',
@@ -1606,6 +1608,9 @@
 
         if (settings.passMark === undefined || settings.passMark === null || settings.passMark === '') {
             settings.passMark = 40;
+        }
+        if (settings.waitlistThreshold === undefined || settings.waitlistThreshold === null || settings.waitlistThreshold === '') {
+            settings.waitlistThreshold = 30;
         }
         if (settings.isResultPublished === undefined) {
             settings.isResultPublished = false;
@@ -1635,6 +1640,31 @@
         function getPassMark() {
             const parsed = parseFloat(settings.passMark);
             return isNaN(parsed) ? 40 : parsed;
+        }
+
+        function getWaitlistThreshold() {
+            const parsed = parseFloat(settings.waitlistThreshold);
+            return isNaN(parsed) ? 30 : parsed;
+        }
+
+        function getResultStatusInfo(student) {
+            if (student.isAbsent) {
+                return { code: 'ABSENT', label: 'অনুপস্থিত (Absent)', shortLabel: 'অনুপস্থিত', badgeClass: 'status-absent', color: '#64748b', bg: '#f8fafc', border: '#64748b' };
+            }
+            const hasMarks = student.totalMarks !== undefined && student.totalMarks !== '';
+            if (!hasMarks) {
+                return { code: 'PENDING', label: 'অপেক্ষমাণ (Pending)', shortLabel: 'অপেক্ষমাণ', badgeClass: 'status-pending', color: '#d97706', bg: '#fffbeb', border: '#fde68a' };
+            }
+            const total = parseFloat(student.totalMarks);
+            const passMark = getPassMark();
+            const waitMark = getWaitlistThreshold();
+            if (total >= passMark) {
+                return { code: 'PASS', label: 'উত্তীর্ণ (Passed)', shortLabel: 'উত্তীর্ণ', badgeClass: 'status-pass', color: '#059669', bg: '#ecfdf5', border: '#10b981' };
+            } else if (total >= waitMark) {
+                return { code: 'WAITLIST', label: 'অপেক্ষমান (Waiting List)', shortLabel: 'অপেক্ষমান', badgeClass: 'status-pending', color: '#d97706', bg: '#fffbeb', border: '#f59e0b' };
+            } else {
+                return { code: 'FAIL', label: 'অনুত্তীর্ণ (Not Qualified)', shortLabel: 'অনুত্তীর্ণ', badgeClass: 'status-fail', color: '#dc2626', bg: '#fef2f2', border: '#ef4444' };
+            }
         }
 
         // ফলাফল প্রকাশিত কি না তা চেক করা (ম্যানুয়াল বাটন অথবা নির্ধারিত অটো তারিখ)
@@ -1844,14 +1874,14 @@
                     </div>
                 `;
             } else if (published && found.isPaid && hasMarks) {
+                const stInfo = getResultStatusInfo(found);
                 resultSectionHTML = `
-                    <div style="margin-top:14px; padding:12px 16px; background:${isPass ? '#ecfdf5' : '#fef2f2'}; border:1.5px solid ${isPass ? '#10b981' : '#ef4444'}; border-radius:10px;">
-                        <div style="font-weight:700; font-size:15px; color:${isPass ? '#065f46' : '#991b1b'};">
-                            <i class="fa-solid ${isPass ? 'fa-award' : 'fa-circle-xmark'}"></i> ভর্তি পরীক্ষার ফলাফল: ${isPass ? 'উত্তীর্ণ (Passed)' : 'অনুত্তীর্ণ (Not Qualified)'}
+                    <div style="margin-top:14px; padding:12px 16px; background:${stInfo.bg}; border:1.5px solid ${stInfo.border}; border-radius:10px;">
+                        <div style="font-weight:700; font-size:15px; color:${stInfo.color};">
+                            <i class="fa-solid ${stInfo.code === 'PASS' ? 'fa-award' : (stInfo.code === 'WAITLIST' ? 'fa-clock' : 'fa-circle-xmark')}"></i> ভর্তি পরীক্ষার ফলাফল: ${stInfo.label}
                         </div>
                         <div style="font-size:14px; margin-top:4px; color:#1e293b;">
-                            প্রাপ্ত মোট নম্বর: <b>${found.totalMarks}</b>
-                            ${found.allocatedSection ? ` &nbsp;|&nbsp; বরাদ্দকৃত শাখা: <b style="color:#1d4ed8;">${found.allocatedSection} (শ্রেণি রোল: ${found.sectionRoll})</b>` : ''}
+                            ${found.allocatedSection ? `বরাদ্দকৃত শাখা: <b style="color:#1d4ed8;">${found.allocatedSection} (শ্রেণি রোল: ${found.sectionRoll})</b>` : 'ফলাফল স্ট্যাটাস প্রদর্শিত হয়েছে।'}
                         </div>
                     </div>
                 `;
@@ -1989,21 +2019,20 @@
                 return;
             }
 
-            const passMarkVal = getPassMark();
-            const total = parseFloat(found.totalMarks);
-            const isPass = total >= passMarkVal;
+            const stInfo = getResultStatusInfo(found);
+            const isPass = stInfo.code === 'PASS';
 
             // মেধাক্রম নির্ণয়
             const classPaidList = students
-                .filter(s => s.targetClass === found.targetClass && s.isPaid && s.totalMarks !== undefined && s.totalMarks !== '')
+                .filter(s => s.targetClass === found.targetClass && s.isPaid && !s.isAbsent && s.totalMarks !== undefined && s.totalMarks !== '')
                 .sort((a, b) => (parseFloat(b.totalMarks) || 0) - (parseFloat(a.totalMarks) || 0));
             const meritPos = classPaidList.findIndex(s => s.id === found.id) + 1;
 
             out.innerHTML = `
-                <div style="border:2px solid ${isPass ? '#10b981' : '#ef4444'}; border-radius:14px; padding:20px; background:${isPass ? '#ecfdf5' : '#fef2f2'};">
+                <div style="border:2px solid ${stInfo.border}; border-radius:14px; padding:20px; background:${stInfo.bg};">
                     <div style="text-align:center; margin-bottom:14px;">
-                        <span style="display:inline-block; background:${isPass ? '#10b981' : '#ef4444'}; color:#fff; padding:4px 18px; border-radius:20px; font-weight:700; font-size:15px;">
-                            ${isPass ? '🎉 অভিনন্দন! উত্তীর্ণ (PASSED)' : 'অনুত্তীর্ণ (NOT QUALIFIED)'}
+                        <span style="display:inline-block; background:${stInfo.color}; color:#fff; padding:4px 18px; border-radius:20px; font-weight:700; font-size:15px;">
+                            ${isPass ? '🎉 অভিনন্দন! ' : ''}${stInfo.label}
                         </span>
                     </div>
                     <div class="detail-grid-box">
@@ -2011,9 +2040,9 @@
                         <div class="detail-item"><span>পরীক্ষার রোল</span><strong style="color:#dc2626;">${found.examRoll || '-'}</strong></div>
                         <div class="detail-item"><span>শ্রেণি</span><strong>${found.targetClass}</strong></div>
                         <div class="detail-item"><span>পিতার নাম</span><strong>${found.fatherName}</strong></div>
-                        <div class="detail-item"><span>প্রাপ্ত মোট নম্বর</span><strong style="font-size:16px;">${total}</strong></div>
+                        <div class="detail-item"><span>ফলাফল স্ট্যাটাস</span><strong style="color:${stInfo.color}; font-size:15px;">${stInfo.shortLabel}</strong></div>
                         <div class="detail-item"><span>মেধাক্রম</span><strong>${isPass && meritPos > 0 ? meritPos + ' তম' : '-'}</strong></div>
-                        ${found.allocatedSection ? `<div class="detail-item" style="grid-column:span 2;"><span>বরাদ্দকৃত শাখা ও শ্রেণি রোল</span><strong style="color:#1d4ed8; font-size:15px;">${found.allocatedSection} (রোল: ${found.sectionRoll})</strong></div>` : ''}
+                        ${isPass && found.allocatedSection ? `<div class="detail-item" style="grid-column:span 2;"><span>বরাদ্দকৃত শাখা ও শ্রেণি রোল</span><strong style="color:#1d4ed8; font-size:15px;">${found.allocatedSection} (রোল: ${found.sectionRoll})</strong></div>` : ''}
                     </div>
                 </div>
             `;
@@ -2159,6 +2188,9 @@
             document.getElementById('cfg-session').value = settings.session;
             document.getElementById('cfg-admission-fee').value = settings.admissionFee;
             document.getElementById('cfg-pass-mark').value = passMarkVal;
+            if (document.getElementById('cfg-waitlist-threshold')) {
+                document.getElementById('cfg-waitlist-threshold').value = getWaitlistThreshold();
+            }
             document.getElementById('cfg-exam-date').value = settings.examDate;
             document.getElementById('cfg-exam-time').value = settings.examTime;
             document.getElementById('cfg-result-date').value = settings.resultDate || '';
@@ -2189,7 +2221,12 @@
             settings.schoolAddress = document.getElementById('cfg-school-address').value.trim();
             settings.session = document.getElementById('cfg-session').value.trim();
             settings.admissionFee = document.getElementById('cfg-admission-fee').value.trim();
+            const waitInputVal = parseFloat(document.getElementById('cfg-waitlist-threshold').value);
+            if (isNaN(waitInputVal) || waitInputVal < 0) {
+                return alert('সঠিক ওয়েটিং লিস্টের সীমা (নম্বর) দিন!');
+            }
             settings.passMark = passInputVal;
+            settings.waitlistThreshold = waitInputVal;
             settings.examDate = document.getElementById('cfg-exam-date').value.trim();
             settings.examTime = document.getElementById('cfg-exam-time').value.trim();
             settings.resultDate = document.getElementById('cfg-result-date').value.trim();
@@ -2925,11 +2962,8 @@
                     `;
                 }
 
-                const statusBadgeHTML = isAbsent
-                    ? '<span class="status-badge status-absent">অনুত্তীর্ণ (অনুপস্থিত)</span>'
-                    : (!hasMarks
-                        ? '<span class="status-badge status-pending">অপেক্ষমাণ</span>'
-                        : (isPass ? '<span class="status-badge status-pass">উত্তীর্ণ</span>' : '<span class="status-badge status-fail">অনুত্তীর্ণ</span>'));
+                const stInfo = getResultStatusInfo(s);
+                const statusBadgeHTML = `<span class="status-badge ${stInfo.badgeClass}">${stInfo.shortLabel}</span>`;
 
                 tbody.innerHTML += `
                     <tr style="${isAbsent ? 'background:#f8fafc; opacity:0.88;' : ''}">
@@ -3280,16 +3314,13 @@
 
             let meritNo = 0;
             const rows = classStudents.map((s) => {
-                const isAbsent = Boolean(s.isAbsent);
-                const hasMarks = !isAbsent && s.totalMarks !== undefined && s.totalMarks !== '';
-                const total = hasMarks ? parseFloat(s.totalMarks) : 0;
-                const isPass = hasMarks && total >= passMarkVal;
+                const stInfo = getResultStatusInfo(s);
+                const isPass = stInfo.code === 'PASS';
                 if (isPass) meritNo++;
 
-                const marksDisplay = isAbsent ? 'অনুপস্থিত (Absent)' : (hasMarks ? total : '-');
-                const statusDisplay = isAbsent ? 'অনুপস্থিত' : (hasMarks ? (isPass ? 'উত্তীর্ণ' : 'অনুত্তীর্ণ') : 'অপেক্ষমাণ');
-                let secCol = isSixth ? `<td>${s.allocatedSection ? `${s.allocatedSection} (রোল: ${s.sectionRoll})` : '-'}</td>` : '';
-                return `<tr><td style="text-align:center;"><b>${isPass ? meritNo : '-'}</b></td><td style="text-align:center;">${s.formNo}</td><td style="text-align:center;">${s.examRoll || '-'}</td><td><b>${s.nameBn}</b></td><td>${s.fatherName}</td><td style="text-align:center;"><b>${marksDisplay}</b></td><td style="text-align:center;">${statusDisplay}</td>${secCol}</tr>`;
+                const statusDisplay = stInfo.shortLabel;
+                let secCol = isSixth ? `<td>${isPass && s.allocatedSection ? `${s.allocatedSection} (রোল: ${s.sectionRoll})` : '-'}</td>` : '';
+                return `<tr><td style="text-align:center;"><b>${isPass ? meritNo : '-'}</b></td><td style="text-align:center;">${s.formNo}</td><td style="text-align:center;">${s.examRoll || '-'}</td><td><b>${s.nameBn}</b></td><td>${s.fatherName}</td><td style="text-align:center;"><b>${statusDisplay}</b></td>${secCol}</tr>`;
             }).join('');
 
             triggerPrint(`
@@ -3299,7 +3330,7 @@
                     <div style="font-size:15px; font-weight:bold; margin-top:4px;">মেধাতালিকা (${cls}) - শিক্ষাবর্ষ ${settings.session}</div>
                 </div>
                 <table class="print-table">
-                    <thead><tr><th>মেধাক্রম</th><th>ফরম নং</th><th>রোল</th><th>শিক্ষার্থীর নাম</th><th>পিতার নাম</th><th>প্রাপ্ত নম্বর</th><th>ফলাফল</th>${isSixth ? '<th>শাখা ও রোল</th>' : ''}</tr></thead>
+                    <thead><tr><th>মেধাক্রম</th><th>ফরম নং</th><th>রোল</th><th>শিক্ষার্থীর নাম</th><th>পিতার নাম</th><th>ফলাফল</th>${isSixth ? '<th>শাখা ও রোল</th>' : ''}</tr></thead>
                     <tbody>${rows}</tbody>
                 </table>
                 <div style="display:flex; justify-content:flex-end; margin-top:50px;"><div class="sign-line">প্রধান শিক্ষকের স্বাক্ষর</div></div>
