@@ -2247,7 +2247,23 @@
             applySettingsToUI();
             renderResultTable();
             renderAdmissionTable();
-            alert('সেটিংস ও শ্রেণিভিত্তিক ভর্তি ফি সফলভাবে সংরক্ষিত ও আপডেট হয়েছে!');
+
+            fetch(SCRIPT_URL, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'saveSettings',
+                    settings: settings
+                })
+            })
+            .then(() => {
+                alert('সেটিংস ও শ্রেণিভিত্তিক ভর্তি ফি সফলভাবে সংরক্ষিত এবং Google Sheet-এ পাঠানো হয়েছে!');
+            })
+            .catch(err => {
+                console.error('Settings sync error:', err);
+                alert('সেটিংস লোকালি সেভ হয়েছে, কিন্তু Google Sheet-এ পাঠাতে সমস্যা হয়েছে।');
+            });
         }
 
         let deletedFormNos = JSON.parse(localStorage.getItem('deleted_admission_form_nos')) || [];
@@ -2256,6 +2272,33 @@
             fetch(SCRIPT_URL + "?action=getData")
             .then(res => res.json())
             .then(data => {
+                if (data && data.settings) {
+                    const localFees = settings.classAdmissionFees || {};
+                    const remoteFees = data.settings.classAdmissionFees || {};
+                    const mergedFees = {};
+                    Object.keys(localFees).forEach(k => {
+                        const rVal = remoteFees[k];
+                        mergedFees[k] = (rVal !== undefined && rVal !== null && String(rVal).trim() !== '')
+                            ? (parseFloat(rVal) || 0)
+                            : localFees[k];
+                    });
+
+                    settings = {
+                        ...settings,
+                        ...data.settings,
+                        passMark: (data.settings.passMark !== undefined && data.settings.passMark !== '')
+                            ? parseFloat(data.settings.passMark)
+                            : settings.passMark,
+                        waitlistThreshold: (data.settings.waitlistThreshold !== undefined && data.settings.waitlistThreshold !== '')
+                            ? parseFloat(data.settings.waitlistThreshold)
+                            : settings.waitlistThreshold,
+                        isResultPublished: Boolean(data.settings.isResultPublished),
+                        classAdmissionFees: mergedFees
+                    };
+                    localStorage.setItem('admission_settings', JSON.stringify(settings));
+                    applySettingsToUI();
+                }
+
                 if (data && data.students) {
                     const localMap = {};
                     students.forEach(st => { localMap[st.formNo] = st; });
@@ -3252,6 +3295,20 @@
                 delete s._editingMarks;
                 const cleanStudents = students.map(({ _editingMarks, ...rest }) => rest);
                 localStorage.setItem('admission_students', JSON.stringify(cleanStudents));
+                fetch(SCRIPT_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'updateResultAndAdmission',
+                        formNo: s.formNo,
+                        totalMarks: s.totalMarks,
+                        isAbsent: Boolean(s.isAbsent),
+                        allocatedSection: s.allocatedSection || '',
+                        sectionRoll: s.sectionRoll || '',
+                        admissionPaidAmount: s.admissionPaidAmount !== undefined ? s.admissionPaidAmount : ''
+                    })
+                }).catch(err => console.error('Result sync error:', err));
                 renderResultTable();
                 renderAdmissionTable();
                 updateDashboard();
@@ -3472,6 +3529,20 @@
             s.admissionPaidAmount = val > 0 ? val : '';
             const cleanStudents = students.map(({ _editingMarks, ...rest }) => rest);
             localStorage.setItem('admission_students', JSON.stringify(cleanStudents));
+            fetch(SCRIPT_URL, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'updateResultAndAdmission',
+                    formNo: s.formNo,
+                    totalMarks: s.totalMarks !== undefined ? s.totalMarks : '',
+                    isAbsent: Boolean(s.isAbsent),
+                    allocatedSection: s.allocatedSection || '',
+                    sectionRoll: s.sectionRoll || '',
+                    admissionPaidAmount: s.admissionPaidAmount !== undefined ? s.admissionPaidAmount : ''
+                })
+            }).catch(err => console.error('Admission fee sync error:', err));
 
             renderAdmissionTable();
             handleAdmissionQuickSearch();
