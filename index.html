@@ -720,7 +720,7 @@
         #print-area { display: none; }
         @media print {
             @page { size: A4 portrait; margin: 6mm; }
-            body { background: #fff !important; color: #000 !important; display: block !important; }
+            body { background: #fff !important; color: #000 !important; display: block !important; min-height: auto !important; height: auto !important; margin: 0 !important; padding: 0 !important; }
             #public-landing, #admin-workspace, .modal-overlay, .window-modal-overlay, .no-print { display: none !important; }
             #print-area { display: block !important; width: 100%; background: #fff; color: #000; font-size: 11px; }
 
@@ -1577,7 +1577,7 @@
 
     <script>
         // Google Apps Script Web App URL
-        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycby7QMjp-2xgtcx8PX6_lemmHUK5Z_r_GcnsYaaISEWh3C4M6hTWJqvRfeEh-Xp7UmH7_w/exec";
+        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxMTUC80hn3kntBTePdP5RHV12L34i0vw0wnUS1BaVp7LsqjDkJmAE8lxqDcILSFFy6fw/exec";
 
         let students = JSON.parse(localStorage.getItem('admission_students')) || [];
         let settings = JSON.parse(localStorage.getItem('admission_settings')) || {
@@ -2126,6 +2126,7 @@
                 document.getElementById('cfg-result-auto-datetime').value = '';
             }
             localStorage.setItem('admission_settings', JSON.stringify(settings));
+            syncSettingsToSheet();
             updatePublishStatusUI();
             updateDashboard();
             alert(settings.isResultPublished ? 'ফলাফল সফলভাবে ওয়েবসাইটে প্রকাশিত হয়েছে!' : 'ফলাফল প্রকাশ স্থগিত করা হয়েছে।');
@@ -2314,15 +2315,21 @@
                                         ? ((parseFloat(localSt.sub1)||0) + (parseFloat(localSt.sub2)||0) + (parseFloat(localSt.sub3)||0)).toString() 
                                         : '');
 
+                                const remoteTotal = (remoteSt.totalMarks !== undefined && remoteSt.totalMarks !== '') ? remoteSt.totalMarks : legacyTotal;
+                                const remoteAbsent = (remoteSt.isAbsent === true || remoteSt.isAbsent === 'true') ? true : Boolean(localSt.isAbsent);
+                                const remoteSec = remoteSt.allocatedSection || localSt.allocatedSection || '';
+                                const remoteSecRoll = remoteSt.sectionRoll || localSt.sectionRoll || '';
+                                const remoteAdmPaid = (remoteSt.admissionPaidAmount !== undefined && remoteSt.admissionPaidAmount !== '') ? remoteSt.admissionPaidAmount : (localSt.admissionPaidAmount !== undefined ? localSt.admissionPaidAmount : '');
+
                                 return {
                                     ...remoteSt,
                                     isPaid: remoteSt.isPaid || localSt.isPaid,
                                     examRoll: remoteSt.examRoll || localSt.examRoll,
-                                    totalMarks: legacyTotal,
-                                    isAbsent: Boolean(localSt.isAbsent),
-                                    allocatedSection: localSt.allocatedSection || '',
-                                    sectionRoll: localSt.sectionRoll || '',
-                                    admissionPaidAmount: localSt.admissionPaidAmount !== undefined ? localSt.admissionPaidAmount : ''
+                                    totalMarks: remoteTotal,
+                                    isAbsent: remoteAbsent,
+                                    allocatedSection: remoteSec,
+                                    sectionRoll: remoteSecRoll,
+                                    admissionPaidAmount: remoteAdmPaid
                                 };
                             }
                             return { ...remoteSt, totalMarks: remoteSt.totalMarks || '', isAbsent: false, admissionPaidAmount: '' };
@@ -2601,8 +2608,11 @@
 
         // ================= PRINT PDF BUILDERS =================
         function triggerPrint(html) {
-            document.getElementById('print-area').innerHTML = html;
-            window.print();
+            const printArea = document.getElementById('print-area');
+            printArea.innerHTML = html;
+            setTimeout(() => {
+                window.print();
+            }, 300);
         }
 
         function buildAdmissionFormHTML(s) {
@@ -2925,6 +2935,7 @@
             delete s._editingMarks;
             const cleanStudents = students.map(({ _editingMarks, ...rest }) => rest);
             localStorage.setItem('admission_students', JSON.stringify(cleanStudents));
+            syncStudentResultToSheet(s);
             renderResultTable();
             renderAdmissionTable();
             updateDashboard();
@@ -3087,6 +3098,7 @@
             }
             const cleanStudents = students.map(({ _editingMarks, ...rest }) => rest);
             localStorage.setItem('admission_students', JSON.stringify(cleanStudents));
+            syncStudentResultToSheet(master);
             renderQuickMarksStep();
         }
 
@@ -3244,6 +3256,7 @@
 
             const cleanStudents = students.map(({ _editingMarks, ...rest }) => rest);
             localStorage.setItem('admission_students', JSON.stringify(cleanStudents));
+            if (masterStudent) syncStudentResultToSheet(masterStudent);
 
             quickEntryIndex = findNextNonAbsentIndex(quickEntryIndex + 1);
             renderQuickMarksStep();
@@ -3279,9 +3292,40 @@
 
             const cleanStudents = students.map(({ _editingMarks, ...rest }) => rest);
             localStorage.setItem('admission_students', JSON.stringify(cleanStudents));
+            if (masterStudent) syncStudentResultToSheet(masterStudent);
 
             quickEntryIndex = findNextNonAbsentIndex(quickEntryIndex + 1);
             renderQuickMarksStep();
+        }
+
+        function syncStudentResultToSheet(s) {
+            if (!s) return;
+            fetch(SCRIPT_URL, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'updateResultAndAdmission',
+                    formNo: s.formNo,
+                    totalMarks: s.totalMarks !== undefined ? s.totalMarks : '',
+                    isAbsent: Boolean(s.isAbsent),
+                    allocatedSection: s.allocatedSection || '',
+                    sectionRoll: s.sectionRoll || '',
+                    admissionPaidAmount: s.admissionPaidAmount !== undefined ? s.admissionPaidAmount : ''
+                })
+            }).catch(err => console.error('Result/Admission sync error:', err));
+        }
+
+        function syncSettingsToSheet() {
+            fetch(SCRIPT_URL, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'saveSettings',
+                    settings: settings
+                })
+            }).catch(err => console.error('Settings sync error:', err));
         }
 
         function saveLockedMarks(id) {
@@ -3349,6 +3393,7 @@
             });
 
             localStorage.setItem('admission_students', JSON.stringify(students));
+            passedStudents.forEach(st => syncStudentResultToSheet(st));
             renderResultTable();
             renderAdmissionTable();
             alert('ষষ্ঠ শ্রেণির শিক্ষার্থীদের ক ও খ শাখায় সফলভাবে বণ্টন করা হয়েছে!');
