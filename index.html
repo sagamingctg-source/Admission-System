@@ -606,6 +606,31 @@
         th, td { padding: 12px 15px; text-align: left; border-bottom: 1px solid var(--border-color); font-size: 14px; }
         th { background: var(--bg-input); color: var(--primary); font-weight: 700; }
 
+
+        .auto-save-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 12.5px;
+            font-weight: 700;
+            background: #ecfdf5;
+            color: #065f46;
+            border: 1px solid #10b981;
+            transition: all 0.2s ease;
+        }
+        .auto-save-pill.saving {
+            background: #fffbeb;
+            color: #92400e;
+            border-color: #f59e0b;
+        }
+        .auto-save-pill.error {
+            background: #fef2f2;
+            color: #991b1b;
+            border-color: #ef4444;
+        }
+
         .status-badge { padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; }
         .status-pass { background: rgba(16, 185, 129, 0.15); color: #059669; }
         .status-fail { background: rgba(239, 68, 68, 0.15); color: #dc2626; }
@@ -1369,6 +1394,12 @@
                             <button id="btn-auto-section" class="btn btn-accent" onclick="autoDistributeSections()">
                                 <i class="fa-solid fa-code-branch"></i> অটো শাখা বণ্টন (শুধু ৬ষ্ঠ শ্রেণি)
                             </button>
+                            <button type="button" id="btn-autosave-results" class="btn btn-success" onclick="toggleAutoSave('results')" style="font-size: 14px; padding: 8px 14px;">
+                                <i class="fa-solid fa-floppy-disk"></i> অটো সেভ: চালু
+                            </button>
+                            <span id="autosave-status-results" class="auto-save-pill">
+                                <i class="fa-solid fa-circle-check"></i> অটো সেভ প্রস্তুত
+                            </span>
                             <button type="button" class="btn btn-success" onclick="openQuickMarksModal()" style="font-size: 14.5px; padding: 8px 16px;">
                                 <i class="fa-solid fa-bolt"></i> ফলাফল দিন
                             </button>
@@ -1435,6 +1466,12 @@
                                 <option value="PARTIAL">আংশিক জমা (বকেয়া আছে)</option>
                                 <option value="UNPAID">এখনো জমা দেয়নি</option>
                             </select>
+                            <button type="button" id="btn-autosave-accounts" class="btn btn-success" onclick="toggleAutoSave('accounts')" style="font-size: 13.5px; padding: 7px 13px;">
+                                <i class="fa-solid fa-floppy-disk"></i> অটো সেভ: চালু
+                            </button>
+                            <span id="autosave-status-accounts" class="auto-save-pill">
+                                <i class="fa-solid fa-circle-check"></i> অটো সেভ প্রস্তুত
+                            </span>
                             <button type="button" class="btn btn-success" onclick="exportAdmissionCSV()"><i class="fa-solid fa-file-excel"></i> ভর্তি হিসাব Excel</button>
                             <button type="button" class="btn btn-primary" onclick="printAdmissionAccountsReport()"><i class="fa-solid fa-print"></i> ভর্তি হিসাব প্রিন্ট</button>
                         </div>
@@ -3005,7 +3042,7 @@
                 } else {
                     marksControlHTML = `
                         <div style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                            <input type="number" id="mark-inp-${s.id}" step="0.5" min="0" max="100" value="${hasMarks ? s.totalMarks : ''}" placeholder="নম্বর দিন" style="width:82px;" onwheel="this.blur()" onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveLockedMarks('${s.id}'); }">
+                            <input type="number" id="mark-inp-${s.id}" step="0.5" min="0" max="100" value="${hasMarks ? s.totalMarks : ''}" placeholder="নম্বর দিন" style="width:82px;" onwheel="this.blur()" oninput="autoSaveResultRow('${s.id}')" onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveLockedMarks('${s.id}'); }">
                             <button type="button" class="btn btn-success" style="padding:5px 10px; font-size:12px;" onclick="saveLockedMarks('${s.id}')" title="নম্বর সেভ ও লক করুন">
                                 <i class="fa-solid fa-lock"></i> সেভ
                             </button>
@@ -3203,7 +3240,7 @@
                         <label for="quick-mark-input" style="font-size:15px; color:#0f172a; margin-bottom:8px;">
                             কত নম্বর পেয়েছে তা লিখুন এবং <span style="color:#dc2626;">Enter</span> চাপুন — অথবা পরীক্ষায় না এলে <b>"অনুপস্থিত (Absent)"</b> বাটনে ক্লিক করুন:
                         </label>
-                        <input type="number" id="quick-mark-input" class="quick-marks-input" step="0.5" min="0" max="100" value="${existingMark}" placeholder="${student.isAbsent ? 'এই শিক্ষার্থী অনুপস্থিত চিহ্নিত আছে' : 'প্রাপ্ত নম্বর লিখুন...'}" onwheel="this.blur()" onkeydown="handleQuickMarkKeydown(event)">
+                        <input type="number" id="quick-mark-input" class="quick-marks-input" step="0.5" min="0" max="100" value="${existingMark}" placeholder="${student.isAbsent ? 'এই শিক্ষার্থী অনুপস্থিত চিহ্নিত আছে' : 'প্রাপ্ত নম্বর লিখুন...'}" onwheel="this.blur()" oninput="autoSaveQuickMark('${student.id}')" onkeydown="handleQuickMarkKeydown(event)">
                     </div>
 
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:18px; flex-wrap:wrap;">
@@ -3540,7 +3577,7 @@
                         <td><b>${totalClassFee} ৳</b></td>
                         <td>
                             <div style="display:inline-flex; align-items:center; gap:5px;">
-                                <input type="number" id="adm-paid-inp-${s.id}" min="0" step="1" value="${paidVal > 0 ? paidVal : ''}" placeholder="টাকা লিখুন" style="width:95px; font-weight:700;" onwheel="this.blur()" onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveStudentAdmissionFee('${s.id}'); }">
+                                <input type="number" id="adm-paid-inp-${s.id}" min="0" step="1" value="${paidVal > 0 ? paidVal : ''}" placeholder="টাকা লিখুন" style="width:95px; font-weight:700;" onwheel="this.blur()" oninput="autoSaveAdmissionFeeRow('${s.id}', 'adm-paid-inp-${s.id}')" onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveStudentAdmissionFee('${s.id}'); }">
                                 <button type="button" class="btn btn-success" style="padding:5px 9px; font-size:12px;" onclick="saveStudentAdmissionFee('${s.id}')" title="জমা সেভ করুন">
                                     <i class="fa-solid fa-check"></i> সেভ
                                 </button>
@@ -3656,7 +3693,7 @@
                         </div>
                         <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
                             <label style="margin:0; font-size:13.5px; color:#0f172a;">মোট জমাকৃত টাকা বসান (৳):</label>
-                            <input type="number" id="quick-adm-pay-${s.id}" min="0" step="1" value="${paidVal > 0 ? paidVal : ''}" placeholder="যেমন: ${feeTotal}" style="width:150px; font-size:15px; font-weight:700; border:2px solid var(--success);" onwheel="this.blur()" onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveStudentAdmissionFee('${s.id}', 'quick-adm-pay-${s.id}'); }">
+                            <input type="number" id="quick-adm-pay-${s.id}" min="0" step="1" value="${paidVal > 0 ? paidVal : ''}" placeholder="যেমন: ${feeTotal}" style="width:150px; font-size:15px; font-weight:700; border:2px solid var(--success);" onwheel="this.blur()" oninput="autoSaveAdmissionFeeRow('${s.id}', 'quick-adm-pay-${s.id}')" onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveStudentAdmissionFee('${s.id}', 'quick-adm-pay-${s.id}'); }">
                             <button type="button" class="btn btn-success" onclick="saveStudentAdmissionFee('${s.id}', 'quick-adm-pay-${s.id}')">
                                 <i class="fa-solid fa-floppy-disk"></i> টাকা জমা সেভ করুন
                             </button>
@@ -3841,6 +3878,146 @@
             students = []; localStorage.removeItem('admission_students');
             updateDashboard(); renderStudentTable();
         }
+
+        // ================= AUTO-SAVE CONTROLLER (RESULTS & ADMISSION FEES) =================
+        let autoSaveConfig = JSON.parse(localStorage.getItem('admission_autosave_config')) || {
+            results: true,
+            accounts: true
+        };
+        const autoSaveTimers = {};
+
+        function setAutoSaveStatus(scope, state, text) {
+            const el = document.getElementById('autosave-status-' + scope);
+            if (!el) return;
+            el.className = 'auto-save-pill' + (state ? ' ' + state : '');
+            const icon = state === 'saving'
+                ? '<i class="fa-solid fa-spinner fa-spin"></i>'
+                : (state === 'error'
+                    ? '<i class="fa-solid fa-triangle-exclamation"></i>'
+                    : '<i class="fa-solid fa-circle-check"></i>');
+            el.innerHTML = `${icon} ${text}`;
+        }
+
+        function updateAutoSaveButtonsUI() {
+            ['results', 'accounts'].forEach(scope => {
+                const enabled = Boolean(autoSaveConfig[scope]);
+                const btn = document.getElementById('btn-autosave-' + scope);
+                if (btn) {
+                    btn.className = 'btn ' + (enabled ? 'btn-success' : 'btn-outline');
+                    btn.innerHTML = enabled
+                        ? '<i class="fa-solid fa-floppy-disk"></i> অটো সেভ: চালু'
+                        : '<i class="fa-solid fa-floppy-disk"></i> অটো সেভ: বন্ধ';
+                }
+                setAutoSaveStatus(scope, enabled ? '' : 'error', enabled ? 'অটো সেভ চালু' : 'অটো সেভ বন্ধ');
+            });
+        }
+
+        function toggleAutoSave(scope) {
+            autoSaveConfig[scope] = !autoSaveConfig[scope];
+            localStorage.setItem('admission_autosave_config', JSON.stringify(autoSaveConfig));
+            updateAutoSaveButtonsUI();
+        }
+
+        function persistStudentAutoSave(student, scope) {
+            if (!student) return;
+            const cleanStudents = students.map(({ _editingMarks, ...rest }) => rest);
+            localStorage.setItem('admission_students', JSON.stringify(cleanStudents));
+            setAutoSaveStatus(scope, 'saving', 'সেভ হচ্ছে...');
+
+            fetch(SCRIPT_URL, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'updateResultAndAdmission',
+                    formNo: student.formNo,
+                    totalMarks: student.totalMarks !== undefined ? student.totalMarks : '',
+                    isAbsent: Boolean(student.isAbsent),
+                    allocatedSection: student.allocatedSection || '',
+                    sectionRoll: student.sectionRoll || '',
+                    admissionPaidAmount: student.admissionPaidAmount !== undefined ? student.admissionPaidAmount : ''
+                })
+            })
+            .then(() => {
+                const nowTime = new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                setAutoSaveStatus(scope, '', `অটো সেভড (${nowTime})`);
+            })
+            .catch(() => {
+                setAutoSaveStatus(scope, 'error', 'লোকাল সেভড (সিঙ্ক বাকি)');
+            });
+        }
+
+        function autoSaveResultRow(id) {
+            if (!autoSaveConfig.results) return;
+            const inp = document.getElementById('mark-inp-' + id);
+            if (!inp) return;
+            const raw = inp.value.trim();
+            if (raw !== '' && (isNaN(parseFloat(raw)) || parseFloat(raw) < 0)) return;
+
+            const s = students.find(st => st.id === id);
+            if (!s) return;
+            s.isAbsent = false;
+            s.totalMarks = raw;
+
+            setAutoSaveStatus('results', 'saving', 'টাইপিং... সেভ হবে');
+            clearTimeout(autoSaveTimers['res_' + id]);
+            autoSaveTimers['res_' + id] = setTimeout(() => {
+                persistStudentAutoSave(s, 'results');
+                updateDashboard();
+            }, 500);
+        }
+
+        function autoSaveQuickMark(id) {
+            if (!autoSaveConfig.results) return;
+            const inp = document.getElementById('quick-mark-input');
+            if (!inp) return;
+            const raw = inp.value.trim();
+            if (raw === '' || isNaN(parseFloat(raw)) || parseFloat(raw) < 0) return;
+
+            const s = students.find(st => st.id === id);
+            if (!s) return;
+            s.isAbsent = false;
+            s.totalMarks = raw;
+
+            const qItem = quickEntryQueue.find(st => st.id === id);
+            if (qItem) {
+                qItem.isAbsent = false;
+                qItem.totalMarks = raw;
+            }
+
+            setAutoSaveStatus('results', 'saving', 'অটো সেভ হচ্ছে...');
+            clearTimeout(autoSaveTimers['qres_' + id]);
+            autoSaveTimers['qres_' + id] = setTimeout(() => {
+                persistStudentAutoSave(s, 'results');
+            }, 450);
+        }
+
+        function autoSaveAdmissionFeeRow(id, inputId) {
+            if (!autoSaveConfig.accounts) return;
+            const inp = document.getElementById(inputId);
+            if (!inp) return;
+            const raw = inp.value.trim();
+            const val = raw === '' ? 0 : parseFloat(raw);
+            if (isNaN(val) || val < 0) return;
+
+            const s = students.find(st => st.id === id);
+            if (!s) return;
+            s.admissionPaidAmount = val > 0 ? val : '';
+
+            setAutoSaveStatus('accounts', 'saving', 'টাইপিং... সেভ হবে');
+            clearTimeout(autoSaveTimers['adm_' + id]);
+            autoSaveTimers['adm_' + id] = setTimeout(() => {
+                persistStudentAutoSave(s, 'accounts');
+                renderAdmissionTable();
+            }, 550);
+        }
+
+        const _origApplySettingsToUI = applySettingsToUI;
+        applySettingsToUI = function() {
+            _origApplySettingsToUI();
+            updateAutoSaveButtonsUI();
+        };
+
     </script>
 </body>
 </html>
